@@ -65317,6 +65317,89 @@ function renderRunwaySection() {
     if (appearances.length) loadArchive();
   }
 
+  const TC_ARCHIVE_CODEC = "shape-ref-v1";
+  const TC_ARCHIVE_MAX_NODES = 4000000;
+  const TC_ARCHIVE_MAX_TEXT = 128 * 1024 * 1024;
+
+  function tcPackArchive(snapshot, share = true) {
+    const shapes = [], shapeIds = new Map(), seen = new Map();
+    let nextId = 0, nodes = 0;
+    function encode(value, depth) {
+      if (++nodes > TC_ARCHIVE_MAX_NODES || depth > 128) throw new Error("Archive structure exceeds compact format limits.");
+      if (value === null || typeof value !== "object") return value;
+      const signature = share ? JSON.stringify(value) : "";
+      if (signature.length >= 64 && seen.has(signature)) return [-2, seen.get(signature)];
+      const id = nextId++;
+      if (signature.length >= 64) seen.set(signature, id);
+      if (Array.isArray(value)) return [-1, ...value.map(item => encode(item, depth + 1))];
+      const keys = Object.keys(value), shape = JSON.stringify(keys);
+      let shapeId = shapeIds.get(shape);
+      if (shapeId === undefined) {
+        shapeId = shapes.length;
+        shapeIds.set(shape, shapeId);
+        shapes.push(keys);
+      }
+      return [shapeId, ...keys.map(key => encode(value[key], depth + 1))];
+    }
+    return { __tcArchiveCodec: TC_ARCHIVE_CODEC, shapes, root: encode(snapshot, 0) };
+  }
+
+  function tcUnpackArchive(value) {
+    if (!value || typeof value !== "object" || !Object.hasOwn(value, "__tcArchiveCodec")) return value;
+    if (value.__tcArchiveCodec !== TC_ARCHIVE_CODEC || !Array.isArray(value.shapes) ||
+        !Object.hasOwn(value, "root") || Object.keys(value).length !== 3) throw new Error("Unsupported archive codec.");
+    const shapes = value.shapes, references = [], heights = new WeakMap();
+    if (shapes.length > TC_ARCHIVE_MAX_NODES || shapes.some(keys => !Array.isArray(keys) ||
+      keys.some(key => typeof key !== "string") || new Set(keys).size !== keys.length)) throw new Error("Invalid archive shapes.");
+    let used = 0, chars = 0;
+    function reserve(nodes, size) {
+      used += nodes; chars += size;
+      if (used > TC_ARCHIVE_MAX_NODES || chars > TC_ARCHIVE_MAX_TEXT) throw new Error("Expanded archive exceeds safety limit.");
+    }
+    function decode(node, depth) {
+      if (depth > 128) throw new Error("Invalid archive nesting.");
+      if (!Array.isArray(node)) {
+        if (node !== null && typeof node === "object") throw new Error("Invalid archive node.");
+        reserve(1, typeof node === "string" ? node.length + 2 : 24);
+        return node;
+      }
+      const tag = node[0];
+      if (!Number.isInteger(tag)) throw new Error("Invalid archive tag.");
+      if (tag === -2) {
+        const index = node[1], prior = references[index];
+        if (node.length !== 2 || !Number.isInteger(index) || index < 0 || !prior) throw new Error("Invalid archive reference.");
+        if (depth + prior.depth > 128) throw new Error("Invalid archive nesting.");
+        reserve(prior.nodes, prior.chars);
+        const copy = structuredClone(prior.value);
+        heights.set(copy, prior.depth);
+        return copy;
+      }
+      const id = references.length, startNodes = used, startChars = chars;
+      references.push(null);
+      let result;
+      if (tag === -1) {
+        reserve(1, node.length + 2);
+        result = node.slice(1).map(item => decode(item, depth + 1));
+      } else {
+        const keys = shapes[tag];
+        if (tag < 0 || !keys || node.length !== keys.length + 1) throw new Error("Invalid archive object shape.");
+        reserve(1, keys.reduce((sum,key) => sum + key.length + 4, 2));
+        result = Object.fromEntries(keys.map((key,i) => [key, decode(node[i + 1], depth + 1)]));
+      }
+      const height = 1 + Object.values(result).reduce((max,item) => Math.max(max, item && typeof item === "object" ? heights.get(item) || 0 : 0),0);
+      heights.set(result,height);
+      references[id] = { value: result, nodes: used - startNodes, chars: chars - startChars, depth: height };
+      return result;
+    }
+    return decode(value.root, 0);
+  }
+
+  async function tcGzipArchiveText(text) {
+    const payload = new Blob([text], { type: "application/json" });
+    const stream = payload.stream().pipeThrough(new CompressionStream("gzip"));
+    return new Blob([await new Response(stream).arrayBuffer()], { type: "application/gzip" });
+  }
+
   async function cloudCompressArchiveSnapshot(snapshot) {
     if (typeof CompressionStream !== "function") {
       throw new Error("This browser does not support archive compression.");
@@ -65325,9 +65408,22 @@ function renderRunwaySection() {
         !snapshot.runtime || typeof snapshot.runtime !== "object") {
       throw new Error("The season snapshot is incomplete and cannot be compressed.");
     }
-    const payload = new Blob([JSON.stringify(snapshot)], { type: "application/json" });
-    const stream = payload.stream().pipeThrough(new CompressionStream("gzip"));
-    return new Blob([await new Response(stream).arrayBuffer()], { type: "application/gzip" });
+    const original = JSON.stringify(snapshot);
+    const baseline = await tcGzipArchiveText(original);
+    let best = baseline;
+    if (original.length > TC_ARCHIVE_MAX_TEXT / 2) return baseline;
+    try {
+      const plain = JSON.parse(original);
+      for (const share of [true, false]) {
+        const packed = tcPackArchive(plain, share);
+        if (JSON.stringify(tcUnpackArchive(packed)) !== original) continue;
+        const candidate = await tcGzipArchiveText(JSON.stringify(packed));
+        if (candidate.size < best.size) best = candidate;
+      }
+    } catch (_error) {
+      return baseline;
+    }
+    return best.size <= baseline.size * 0.97 ? best : baseline;
   }
 
   async function cloudDecodeArchiveSnapshot(blob, encoding) {
@@ -65343,7 +65439,7 @@ function renderRunwaySection() {
     let snapshot;
     try {
       const stream = blob.stream().pipeThrough(new DecompressionStream("gzip"));
-      snapshot = JSON.parse(await new Response(stream).text());
+      snapshot = tcUnpackArchive(JSON.parse(await new Response(stream).text()));
     } catch (_error) {
       throw new Error("The compressed season archive could not be decoded. The saved archive has not been changed.");
     }
