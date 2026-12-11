@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-<link href="style.css?v=20261212-phase5d-archive-compaction" rel="stylesheet"/>
+<link href="style.css?v=20261212-phase7-fixes" rel="stylesheet"/>
 </head>
 <body data-simulator="drag-race">
 <header class="topbar">
@@ -26,10 +26,6 @@
 <span class="brand__name">CROWN</span>
 </span>
 </div>
-<div class="account-actions">
-<button class="account-btn" id="accountButton" type="button">LOG IN</button>
-<button class="account-btn account-btn--muted" hidden="" id="logoutButton" type="button">LOG OUT</button>
-</div>
 </div>
 </header>
 <main class="app-stage" id="appStage">
@@ -37,9 +33,9 @@
 <nav aria-label="Simulator sections" class="section-tabs">
 <div aria-label="Setup sections" class="section-tabs__inner" role="tablist">
 <button aria-selected="true" class="section-tab is-active" data-section-tab="cast" role="tab" type="button">CAST SELECTION</button>
-<button aria-selected="false" class="section-tab" data-protected-tab="true" data-section-tab="custom-contestants" role="tab" type="button">CUSTOM CONTESTANTS</button>
-<button aria-selected="false" class="section-tab" data-protected-tab="true" data-section-tab="universe" role="tab" type="button">MY UNIVERSE</button>
-<button aria-selected="false" class="section-tab" data-protected-tab="true" data-section-tab="attributes" role="tab" type="button">CUSTOM ATTRIBUTES</button>
+<button aria-selected="false" class="section-tab" data-section-tab="custom-contestants" role="tab" type="button">CUSTOM CONTESTANTS</button>
+<button aria-selected="false" class="section-tab" data-section-tab="universe" role="tab" type="button">MY UNIVERSE</button>
+<button aria-selected="false" class="section-tab" data-section-tab="attributes" role="tab" type="button">CUSTOM ATTRIBUTES</button>
 <span aria-hidden="true" class="section-tabs__indicator"></span>
 </div>
 </nav>
@@ -107,6 +103,7 @@
 </div>
 <div class="search-results__grid" id="searchResultsGrid"></div>
 </div>
+<div class="proceed-wrap" id="phase7ResumeBuilderWrap" hidden><button class="control-btn" id="phase7ResumeBuilder" type="button" hidden>RESUME TRACK</button></div>
 <div class="proceed-wrap" hidden="" id="proceedWrap">
 <button class="proceed-btn" id="proceedBtn" type="button">
 <span>PROCEED TO SEASON SETUP</span>
@@ -195,6 +192,7 @@
 <div aria-label="Simulation mode" class="rupaul-mode-switch" role="group">
 <button aria-pressed="true" class="setup-option is-selected" data-rupaul-mode="standard" type="button">STANDARD</button>
 <button aria-pressed="false" class="setup-option" data-rupaul-mode="production" type="button">PRODUCTION</button>
+<button aria-pressed="false" class="setup-option" data-rupaul-mode="semi" type="button">SEMI-GOD MODE</button>
 <button aria-pressed="false" class="setup-option" data-rupaul-mode="rupaul" type="button">RUPAUL MODE</button>
 </div>
 </section>
@@ -299,6 +297,8 @@
 <option data-min-cast="6" value="season9">SEASON 9 PREMIERE</option>
 <option data-min-cast="6" value="season12">SEASON 12 PREMIERE</option>
 <option data-min-cast="8" value="season14">SEASON 14 PREMIERE</option>
+<option data-min-cast="6" value="season15">SEASON 15 PREMIERE</option>
+<option data-min-cast="6" value="global-all-stars">GLOBAL ALL STARS PREMIERE</option>
 <option data-min-cast="8" value="porkchop">PORKCHOP PREMIERE</option>
 <option data-min-cast="6" value="uk3">UK3 PREMIERE</option>
 <option value="par">DOUBLE SHANTAY PREMIERE</option>
@@ -442,11 +442,13 @@
 <span aria-hidden="true" class="setup-check__box"></span>
 <span>Mid-Season Rate-A-Queen</span>
 </label>
+<div class="lalaparuza-schedule-setting" data-phase7-schedule="midseason-rate-a-queen" hidden><div class="select-wrap"><select class="setup-select" data-setup-select="midseasonRateTop" aria-label="Schedule midseason-rate-a-queen"><option value="0">RANDOM</option></select></div></div>
 <label class="setup-check">
 <input data-setup-check="specialChallenge" type="checkbox" value="wooden-beaver"/>
 <span aria-hidden="true" class="setup-check__box"></span>
 <span>Wooden Beaver</span>
 </label>
+<div class="lalaparuza-schedule-setting" data-phase7-schedule="wooden-beaver" hidden><div class="select-wrap"><select class="setup-select" data-setup-select="woodenBeaverTop" aria-label="Schedule wooden-beaver"><option value="0">RANDOM</option></select></div></div>
 <label class="setup-check">
 <input data-setup-check="specialChallenge" type="checkbox" value="music-video-semifinal"/>
 <span aria-hidden="true" class="setup-check__box"></span>
@@ -462,18 +464,20 @@
 <option value="8">AT TOP 8</option>
 <option value="7">AT TOP 7</option>
 </select></div>
-<p class="lalaparuza-schedule-note">RuPaul Mode only. Uses the first compatible solo episode at or below the selected Top count. You can also select All-Bottom Lalaparuza directly when choosing judging.</p>
+
 </div>
 <label class="setup-check">
 <input data-setup-check="specialChallenge" type="checkbox" value="lalaparuza-smackdown"/>
 <span aria-hidden="true" class="setup-check__box"></span>
 <span>LaLaPaRuza Smackdown</span>
 </label>
+<div class="lalaparuza-schedule-setting" data-phase7-schedule="lalaparuza-smackdown" hidden><div class="select-wrap"><select class="setup-select" data-setup-select="smackdownTop" aria-label="Schedule lalaparuza-smackdown"><option value="0">RANDOM</option></select></div></div>
 <label class="setup-check">
 <input data-setup-check="specialChallenge" type="checkbox" value="choose-your-own-adventure"/>
 <span aria-hidden="true" class="setup-check__box"></span>
 <span>Choose Your Own Adventure</span>
 </label>
+<div class="lalaparuza-schedule-setting" data-phase7-schedule="choose-your-own-adventure" hidden><div class="select-wrap"><select class="setup-select" data-setup-select="choiceAdventureTop" aria-label="Schedule choose-your-own-adventure"><option value="0">RANDOM</option></select></div></div>
 <label class="setup-check">
 <input data-setup-check="specialChallenge" type="checkbox" value="nonelim-lalaparuza"/>
 <span aria-hidden="true" class="setup-check__box"></span>
@@ -559,6 +563,8 @@
 <span aria-hidden="true" class="setup-check__box"></span>
 <span>Force a Slayers Episode</span>
 </label>
+<label class="setup-check"><input data-setup-check="productionControl" type="checkbox" value="force-floppers"/><span class="setup-check__box" aria-hidden="true"></span><span>Force a Floppers Episode</span></label>
+<label class="setup-check"><input data-setup-check="productionControl" type="checkbox" value="force-all-bottom"/><span class="setup-check__box" aria-hidden="true"></span><span>Force an All-Bottom LaLaPaRuZa</span></label>
 <label class="setup-check dragula-only">
 <input data-setup-check="productionControl" type="checkbox" value="disable-challenge-riggory"/>
 <span aria-hidden="true" class="setup-check__box"></span>
@@ -770,6 +776,7 @@
         <button class="track-builder-add" id="trackBuilderDownloadBtn" type="button">DOWNLOAD</button>
       </div>
     </div>
+    <div id="phase7BuilderControls" class="premiere-setup-controls"></div>
     <div class="track-record-scroll track-builder-scroll" id="trackBuilderScroll"></div>
   </div>
 </section>
@@ -888,16 +895,6 @@
 <button class="control-btn control-btn--accent" id="relationshipSaveBtn" type="button">SAVE</button>
 </div>
 </aside>
-<aside aria-hidden="true" class="popover cloud-popover auth-popover" id="authPopover">
-<div class="popover__topline">
-<div>
-<span class="popover__kicker">THE CROWN ACCOUNT</span>
-<h2 id="authPopoverTitle">Log in</h2>
-</div>
-<button aria-label="Close account dialog" class="icon-btn" data-close-popover="authPopover">×</button>
-</div>
-<div class="cloud-popover__body" id="authContent"></div>
-</aside>
 <aside aria-hidden="true" aria-modal="true" role="dialog" aria-label="Browse All Contestants" class="popover cloud-popover contestant-directory-popover" id="contestantDirectoryPopover">
 <div class="popover__topline"><div><span class="popover__kicker">CAST SELECTION</span><h2>BROWSE ALL CONTESTANTS</h2></div><button aria-label="Close contestant browser" class="icon-btn" data-close-popover="contestantDirectoryPopover" type="button">×</button></div>
 <div class="contestant-directory" id="contestantDirectory"></div>
@@ -933,15 +930,8 @@
 <button aria-label="Remove contestant" class="queen-card__remove" type="button">×</button>
 </article>
 </template>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-window.THE_CROWN_SUPABASE = {
-  url: "https://rmliztizzvykpocptxdh.supabase.co",
-  publishableKey: "sb_publishable__W3qEY_Z0lmNX0EDYuIRhA_q6cerHBt"
-};
-</script>
 <script src="../drag_race_data.js"></script>
 <script src="exterminations_data.js"></script>
-<script src="simulator.js?v=20261212-phase5d-archive-compaction"></script>
+<script src="simulator.js?v=20261212-phase7-fixes"></script>
 </body>
 </html>

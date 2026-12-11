@@ -1540,6 +1540,8 @@
     season6: { label: "SEASON 6 PREMIERE", minCast: 8, setup: "split" },
     season9: { label: "SEASON 9 PREMIERE", minCast: 6, setup: "late" },
     season12: { label: "SEASON 12 PREMIERE", minCast: 6, setup: "split" },
+    season15: { label: "SEASON 15 PREMIERE", minCast: 6, setup: "split" },
+    "global-all-stars": { label: "GLOBAL ALL STARS PREMIERE", minCast: 6, setup: "split" },
     season14: { label: "SEASON 14 PREMIERE", minCast: 8, setup: "split" },
     porkchop: { label: "PORKCHOP PREMIERE", minCast: 8, setup: "none" },
     uk3: { label: "UK3 PREMIERE", minCast: 6, setup: "none" },
@@ -1554,6 +1556,7 @@
   };
 
   const SPLIT_PREMIERE_FORMATS = new Set([
+    "global-all-stars",
     "season6",
     "season12",
     "season14",
@@ -1561,6 +1564,7 @@
   ]);
 
   const TOP2_PREMIERE_MODES = new Set([
+    "global-all-stars",
     "season12",
     "porkchop-group",
     "roses-thorns",
@@ -2421,9 +2425,14 @@
       specialChallenges: new Set(),
       lalaparuzaTop: "0",
       nonelimLalaparuzaTop: "8",
+      smackdownTop: "8",
+      woodenBeaverTop: "0",
+      choiceAdventureTop: "0",
+      midseasonRateTop: "0",
       awards: new Set(["mx-congeniality"]),
       productionControls: new Set(),
       rupaulMode: false,
+      semiGodMode: false,
       bouletsMode: false,
       productionMode: false,
       productionLineup: [],
@@ -2535,6 +2544,7 @@
       simulationSeed: null,
       assassinOverrides: {},
       rupaulMode: false,
+      semiGodMode: false,
       bouletsMode: false,
       rupaulOverrides: {},
       bouletsOverrides: {},
@@ -2681,11 +2691,6 @@
     sectionIndicator: document.querySelector(".section-tabs__indicator"),
     sectionTabsInner: document.querySelector(".section-tabs__inner"),
 
-    accountButton: document.querySelector("#accountButton"),
-    logoutButton: document.querySelector("#logoutButton"),
-    authPopover: document.querySelector("#authPopover"),
-    authPopoverTitle: document.querySelector("#authPopoverTitle"),
-    authContent: document.querySelector("#authContent"),
     seasonSavePopover: document.querySelector("#seasonSavePopover"),
     seasonSaveContent: document.querySelector("#seasonSaveContent"),
     allStarsPopover: document.querySelector("#allStarsPopover"),
@@ -2776,8 +2781,10 @@
     if (dragula) state.seasonSetup.rupaulMode = false;
     else state.seasonSetup.bouletsMode = false;
     const enabled = dragula ? Boolean(state.seasonSetup.bouletsMode) : Boolean(state.seasonSetup.rupaulMode);
-    const activeMode = enabled ? "rupaul" : (state.seasonSetup.productionMode ? "production" : "standard");
+    if(dragula || state.simulatorMode!=="drag-race")state.seasonSetup.semiGodMode=false;
+    const activeMode = enabled ? (state.seasonSetup.semiGodMode ? "semi":"rupaul") : (state.seasonSetup.productionMode ? "production" : "standard");
     (els.rupaulModeButtons || []).forEach((button) => {
+      if(button.dataset.rupaulMode === "semi")button.hidden = state.simulatorMode !== "drag-race";
       const active = button.dataset.rupaulMode === activeMode;
       button.classList.toggle("is-selected", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
@@ -2786,7 +2793,7 @@
     });
     const scheduleRow = document.querySelector("#manualLalaparuzaScheduleRow");
     if (scheduleRow) {
-      scheduleRow.hidden = !rupaulModeEnabled() || state.seasonSetup.eliminationFormat !== "regular" ||
+      scheduleRow.hidden = !(rupaulModeEnabled() || state.seasonSetup.productionControls?.has("force-all-bottom")) || state.seasonSetup.eliminationFormat !== "regular" ||
         Boolean(state.seasonSetup.specialChallenges?.has?.("lalaparuza-smackdown"));
       const select = scheduleRow.querySelector("#manualLalaparuzaTop");
       if (select) {
@@ -2800,11 +2807,13 @@
   }
 
   function setRuPaulMode(mode) {
-    const next = ["standard", "production", "rupaul"].includes(mode) ? mode : "standard";
-    const enabled = next === "rupaul";
+    const next = ["standard", "production", "rupaul", "semi"].includes(mode) ? mode : "standard";
+    const semi = next === "semi" && state.simulatorMode === "drag-race";
+    const enabled = next === "rupaul" || semi;
     const production = next === "production";
     if (Boolean(state.seasonSetup.productionMode) === production &&
-        Boolean(isDragulaMode() ? state.seasonSetup.bouletsMode : state.seasonSetup.rupaulMode) === enabled) return;
+        Boolean(isDragulaMode() ? state.seasonSetup.bouletsMode : state.seasonSetup.rupaulMode) === enabled && Boolean(state.seasonSetup.semiGodMode)===semi) return;
+    state.seasonSetup.semiGodMode = semi;
     state.seasonSetup.productionMode = production;
     if (isDragulaMode()) {
       state.seasonSetup.bouletsMode = enabled;
@@ -2836,7 +2845,7 @@
 
   function productionEpisodeCount() {
     const format = String(state.seasonSetup?.premiereFormat || "regular");
-    const bonus = ["season12", "rateaqueen", "porkchop"].includes(format) ? 2
+    const bonus = ["global-all-stars", "season12", "rateaqueen", "porkchop"].includes(format) ? 2
       : ["season9", "nonelimtop2", "nonelimrateaqueen", "rateaqueen17", "slayers", "par", "roses-thorns", "leg-up"].includes(format) ? 1 : 0;
     const regular = Math.max(1, Number(state.castSize || 12) - Number(state.finalistsSize || 3));
     if (isDragulaMode() && String(state.seasonSetup?.eliminationFormat) === "resurrection") return Math.max(3, Math.min(5, Number(state.seasonSetup.resurrectionEpisodes) || 3));
@@ -3194,6 +3203,7 @@
     const proceedText = els.proceedBtn?.querySelector("span");
     if (proceedText) proceedText.textContent = isCallMeMother() ? "PROCEED TO HOUSE SETUP" : (builder ? "OPEN TRACK BUILDER" : (isHoliSlayMode() ? "CHOOSE CHRISTMAS CHALLENGES" : "PROCEED TO SEASON SETUP"));
     updateProceedButton();
+    phase7UpdateBuilderResume();
     bmSyncSetupUi();
   }
 
@@ -3323,7 +3333,7 @@
     return stateDbPromise;
   }
 
-  async function writeStateToDatabase(snapshot) {
+  async function writeLegacyStateToDatabase(snapshot) {
     const db = await openStateDatabase();
     if (!db) return;
     await new Promise((resolve, reject) => {
@@ -3335,7 +3345,7 @@
     });
   }
 
-  async function readStateFromDatabase() {
+  async function readLegacyStateFromDatabase() {
     const db = await openStateDatabase();
     if (!db) return null;
     return new Promise((resolve, reject) => {
@@ -3349,14 +3359,36 @@
     });
   }
 
-  function queueStateDatabaseWrite(snapshot) {
-    stateWriteChain = stateWriteChain
-      .catch(() => undefined)
-      .then(() => writeStateToDatabase(snapshot))
-      .catch((error) => console.warn("[THE CROWN] Could not save generated season.", error));
+  async function writeStateToDatabase(snapshot) {
+    await localExclusive(async()=>{await localCommit([await localEncode("draft","current",snapshot)]);});
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  }
+  async function readStateFromDatabase() {
+    try {const current=await localRead("draft","current");if(current)return await localDecode(current);}catch(error){console.warn("[THE CROWN] Could not restore the local draft.",error);}
+    return readLegacyStateFromDatabase();
+  }
+  async function deleteStateFromDatabase() {
+    await localExclusive(()=>localCommit([], ["draft:current"]));
+    await deleteLegacyStateFromDatabase();
   }
 
-  async function deleteStateFromDatabase() {
+  let localDraftVersion=0,localLegacyDraftCleaned=false;
+  function localDraftError(error) {
+    let notice=document.querySelector("#localDraftError");
+    if(!error){notice?.remove();return;}
+    if(!notice){notice=document.createElement("div");notice.id="localDraftError";notice.className="local-save-error";notice.setAttribute("role","alert");document.querySelector(".topbar")?.after(notice);}
+    notice.textContent="Current progress could not be saved: "+cloudErrorMessage(error);
+  }
+  function queueStateDatabaseWrite(snapshot) {
+    const version=++localDraftVersion;
+    stateWriteChain = stateWriteChain.catch(()=>undefined).then(async()=>{
+      if(version!==localDraftVersion)return;
+      await writeStateToDatabase(snapshot);localDraftError(null);
+      if(!localLegacyDraftCleaned){localLegacyDraftCleaned=true;await deleteLegacyStateFromDatabase().catch(()=>{});}
+    }).catch(error=>{console.warn("[THE CROWN] Could not save current progress.",error);localDraftError(error);});
+  }
+
+  async function deleteLegacyStateFromDatabase() {
     const db = await openStateDatabase();
     if (!db) return;
     await new Promise((resolve, reject) => {
@@ -3369,6 +3401,7 @@
   }
 
   function queueStateDatabaseDelete() {
+    ++localDraftVersion;
     stateWriteChain = stateWriteChain
       .catch(() => undefined)
       .then(() => deleteStateFromDatabase())
@@ -3481,9 +3514,14 @@
         specialChallenges: [...state.seasonSetup.specialChallenges],
         lalaparuzaTop: String(state.seasonSetup.lalaparuzaTop || "0"),
         nonelimLalaparuzaTop: String(state.seasonSetup.nonelimLalaparuzaTop || "8"),
+        smackdownTop: String(state.seasonSetup.smackdownTop || "8"),
+        woodenBeaverTop: String(state.seasonSetup.woodenBeaverTop || "0"),
+        choiceAdventureTop: String(state.seasonSetup.choiceAdventureTop || "0"),
+        midseasonRateTop: String(state.seasonSetup.midseasonRateTop || "0"),
         awards: [...state.seasonSetup.awards],
         productionControls: [...state.seasonSetup.productionControls],
         rupaulMode: Boolean(state.seasonSetup.rupaulMode),
+        semiGodMode: Boolean(state.seasonSetup.semiGodMode),
         bouletsMode: Boolean(state.seasonSetup.bouletsMode),
         disableChallengeRiggory: challengeRiggoryDisabled(),
         disableLipSyncRiggory: lipSyncRiggoryDisabled(),
@@ -3528,20 +3566,8 @@
 
     persistUiLocation(savedAt);
 
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(setupSnapshot));
-    } catch (error) {
-      if (error?.name === "QuotaExceededError") {
-        console.warn("[THE CROWN] Pre-season setup exceeded the localStorage quota.", error);
-      } else {
-        console.warn("[THE CROWN] Could not save pre-season setup.", error);
-      }
-    }
-
     const runtimeSnapshot = generatedSeasonSnapshot(savedAt);
-    if (runtimeSnapshot) {
-      queueStateDatabaseWrite(runtimeSnapshot);
-    }
+    queueStateDatabaseWrite({...setupSnapshot,...(runtimeSnapshot||{}),localDraftVersion:1});
   }
 
   async function restoreState() {
@@ -3555,7 +3581,7 @@
     const databaseSaved = await readStateFromDatabase();
 
     const saved =
-      localSaved && typeof localSaved === "object"
+      databaseSaved?.localDraftVersion === 1 ? databaseSaved : localSaved && typeof localSaved === "object"
         ? localSaved
         : (databaseSaved && typeof databaseSaved === "object" ? databaseSaved : null);
 
@@ -3681,6 +3707,10 @@
         state.seasonSetup.seasonTwists.delete("fame-games");
       }
       state.seasonSetup.specialChallenges = new Set(saved.seasonSetup.specialChallenges || []);
+      state.seasonSetup.midseasonRateTop = String(saved.seasonSetup.midseasonRateTop || "0");
+      state.seasonSetup.choiceAdventureTop = String(saved.seasonSetup.choiceAdventureTop || "0");
+      state.seasonSetup.woodenBeaverTop = String(saved.seasonSetup.woodenBeaverTop || "0");
+      state.seasonSetup.smackdownTop = String(saved.seasonSetup.smackdownTop || "8");
       state.seasonSetup.nonelimLalaparuzaTop = String(Math.max(5, Math.min(24, Number(saved.seasonSetup.nonelimLalaparuzaTop) || 8)));
       state.seasonSetup.lalaparuzaTop = ["0", "7", "8", "9", "10", "11"].includes(String(saved.seasonSetup.lalaparuzaTop))
         ? String(saved.seasonSetup.lalaparuzaTop) : "0";
@@ -3713,6 +3743,7 @@
       }
       state.seasonSetup.awards = new Set(saved.seasonSetup.awards || []);
       state.seasonSetup.productionControls = new Set(saved.seasonSetup.productionControls || []);
+      state.seasonSetup.semiGodMode = Boolean(saved.seasonSetup.semiGodMode) && state.simulatorMode === "drag-race";
       state.seasonSetup.rupaulMode = Boolean(saved.seasonSetup.rupaulMode) && state.simulatorMode !== "dragula";
       state.seasonSetup.bouletsMode = Boolean(saved.seasonSetup.bouletsMode) && state.simulatorMode === "dragula";
       state.seasonSetup.disableChallengeRiggory = Boolean(
@@ -4611,10 +4642,11 @@
   }
 
   function closePopover(popover) {
+    if (!popover) return;
     popover.classList.remove("is-open");
     popover.setAttribute("aria-hidden", "true");
 
-    const anyOpen = [els.filterPopover, els.assassinFilterPopover, els.presetPopover, els.relationshipEditor, els.authPopover, els.seasonSavePopover, els.allStarsPopover, els.contestantDirectoryPopover, els.customImportPopover]
+    const anyOpen = [els.filterPopover, els.assassinFilterPopover, els.presetPopover, els.relationshipEditor, els.seasonSavePopover, els.allStarsPopover, els.contestantDirectoryPopover, els.customImportPopover]
       .filter(Boolean)
       .some((item) => item.classList.contains("is-open"));
     if (!anyOpen) els.backdrop.hidden = true;
@@ -4735,7 +4767,7 @@
     const activeTab = els.sectionTabs.find((tab) => tab.dataset.sectionTab === sectionName);
     if (!activeTab) return;
 
-    if (activeTab.dataset.protectedTab === "true" && !cloudSession) {
+    if (["universe","custom-contestants","attributes"].includes(activeTab.dataset.sectionTab) && !cloudSession) {
       openAuthPopover("login");
       return;
     }
@@ -4788,7 +4820,7 @@
   }
 
   const TRACK_BUILDER_DRAG_RACE_VALUES = [
-    "WIN", "TOP2", "TOP3", "TOP4", "TOP5", "HIGH", "HIGH TEAM", "SAFE", "LOW", "BTM", "ELIM",
+    "WIN", "DOUBLE WIN", "TOP2", "TOP3", "TOP4", "TOP5", "HIGH", "HIGH TEAM", "SAFE", "LOW", "BTM", "ELIM",
     "WINNER", "RUNNER UP", "TOP 2", "TOP 3", "TOP 4",
     "QUIT", "DEPT", "DISQ", "CHOC", "BEAV", "BAG", "HEART",
     "RTRN", "WIN+RTRN", "RUN", "OUT", "ADV", "LOSS", "GUEST", "MISS CON",
@@ -4796,7 +4828,8 @@
     "WIN+DEPT", "WIN+QUIT", "WIN+CHOC", "BTM+QUIT",
     "HIGH+BTM", "SAFE+BTM", "LOW+BTM", "LOW+ELIM",
     "BLOCK", "HIGH+BLOCK", "CUT", "HIGH+CUT",
-    "LOST 1ST ROUND", "LOST 2ND ROUND", "LOST 3RD ROUND", "LOST 4TH ROUND"
+    "LOST 1ST ROUND", "LOST 2ND ROUND", "LOST 3RD ROUND", "LOST 4TH ROUND", "LOST 5TH ROUND", "LOST 6TH ROUND",
+    ...Array.from({length:6},(_,i)=>`SAFE (ROUND ${i+1})`)
   ];
   const TRACK_BUILDER_DRAGULA_VALUES = [
     "EXT", "HIGH+EXT", "SAFE+EXT", "LOW+EXT",
@@ -4812,7 +4845,7 @@
     let value = String(raw || "").trim().toUpperCase();
     if (!value) return "";
     const aliases = {
-      "WIN TIE": "WIN", "WINWIN": "WIN", "SOLO": "WIN",
+      "WIN TIE": "DOUBLE WIN", "WINWIN": "DOUBLE WIN", "SOLO": "WIN",
       "WINFAME": "WIN", "LOSSFAME": "WIN", "SAFEFAME": "SAFE",
       "ELIMINATED": "ELIM", "WINHIGH": "WIN+HIGH", "WINLOW": "WIN+LOW",
       "WINELIM": "WIN+ELIM", "WIN ELIM": "WIN+ELIM", "WINCHOC": "WIN+CHOC",
@@ -4840,10 +4873,11 @@
 
   function trackBuilderDisplayPlacement(raw, episodeIndex) {
     const canonical = trackBuilderCanonicalPlacement(raw);
-    if (!canonical) return "";
+    if (!canonical || canonical === "BLANK") return "";
+    if(canonical === "DOUBLE WIN") return "WIN";
     const count = Math.max(1, trackBuilderBottomCount(episodeIndex));
     return canonical.replace(/(?:^|(?<=\+))BTM(?=\+|$)/g, `BTM${count}`)
-      .replace(/^SAFE \(ROUND [123]\)$/i, "SAFE");
+      ;
   }
 
   function trackBuilderPlacementLabel(raw) {
@@ -4851,7 +4885,9 @@
   }
 
   function trackBuilderPlacementClass(value, episodeIndex) {
+    if(value === "DOUBLE WIN") return "legacy-double-win";
     const display = trackBuilderDisplayPlacement(value, episodeIndex);
+    if(/^SAFE \(ROUND [1-6]\)$/i.test(display)) return placementClassName(display);
 
     if (/^BTM\d+$/.test(display)) return "btm";
     if (/^WIN\+BTM\d+$/.test(display)) return "thailand-winbtm";
@@ -4874,6 +4910,8 @@
   }
 
   function trackBuilderPlacementPoints(value, episodeIndex) {
+    if(value === "BLANK") return NaN;
+    if(/^SAFE \(ROUND [1-6]\)$/i.test(value)) return 3;
     const display = trackBuilderDisplayPlacement(value, episodeIndex);
     if (/^BTM\d+(?:\+(?:QUIT|EXT))?$/.test(display)) return 1;
     if (/^WIN\+BTM\d+$/.test(display)) return 5;
@@ -5133,7 +5171,7 @@
       item.type = "button";
       item.className = "track-builder-choice";
       const swatch = document.createElement("span");
-      swatch.className = `track-builder-swatch placement-${value ? placementClassName(value) : "empty"}`;
+      swatch.className = `track-builder-swatch placement-${value ? trackBuilderPlacementClass(value, episodeIndex) : "empty"}`;if(value==="BLANK")swatch.style.background="#d9d9d9";
       item.append(swatch, document.createTextNode(label));
       item.addEventListener("click", () => {
         if (!trackBuilderDraft) return;
@@ -5147,7 +5185,7 @@
       parent.append(item);
     };
     const currentPlacement = trackBuilderCanonicalPlacement(trackBuilderDraft.placements[contestantId]?.[episodeIndex]);
-    if (currentPlacement) {
+    if (currentPlacement && currentPlacement !== "BLANK") {
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "track-builder-choice track-builder-edit-text";
@@ -5156,6 +5194,7 @@
       picker.append(edit);
     }
     addChoice(picker, "Clear", "");
+    addChoice(picker, "BLANK", "BLANK");
     const groups = [
       ["DRAG RACE", TRACK_BUILDER_DRAG_RACE_VALUES],
       ["DRAGULA", TRACK_BUILDER_DRAGULA_VALUES],
@@ -5192,6 +5231,7 @@
   });
 
   function makeTrackBuilderTable(forExport = false) {
+    if(trackBuilderDraft.groupFormat==="tournament")trackBuilderDraft.bracketColors||=["#EF873D","#A16ED2","#5AB87E","#33D3F5","#FFEF3C","#DB4FA2"];
     const table = document.createElement("table");
     table.className = "track-record track-builder-table";
     const thead = document.createElement("thead");
@@ -5218,11 +5258,16 @@
     trackBuilderDraft.episodes.forEach((episode, index) => {
       const th = document.createElement("th");
       th.className = "track-record__episode-number";
+      if(trackBuilderDraft.groupFormat==="tournament"){
+        const bracket=Number(episode.bracket||0);if(bracket){th.style.background=trackBuilderDraft.bracketColors[bracket-1];th.style.color=contrastTextColor(trackBuilderDraft.bracketColors[bracket-1]);}
+        if(forExport){const tag=document.createElement("span");tag.className="track-record__contestant-bracket";tag.textContent=bracket?`BRACKET ${bracket}`:"MERGE";th.append(tag);}
+        else{const sel=document.createElement("select");sel.className="track-builder-challenge-select";sel.setAttribute("aria-label","Episode bracket");sel.add(new Option("MERGE","0"));for(let n=1;n<=(trackBuilderDraft.bracketCount||3);n++)sel.add(new Option(`BRACKET ${n}`,String(n)));sel.value=String(bracket);sel.addEventListener("change",()=>{episode.bracket=Number(sel.value);renderTrackBuilder();});th.append(sel);}
+      }
       if (forExport) {
-        th.textContent = String(index + 1);
+        const label=document.createElement("span");label.className="track-record__episode-label";label.textContent=episode.label||String(index+1);th.append(label);
       } else {
-        const number = document.createElement("span");
-        number.textContent = String(index + 1);
+        const number = document.createElement("input"); number.className="track-builder-custom-type";number.maxLength=16;number.setAttribute("aria-label","Episode label");
+        number.value = episode.label || String(index + 1);number.addEventListener("change",()=>{episode.label=number.value.trim();phase7SaveBuilder();});
         th.append(number);
         if (trackBuilderDraft.episodes.length > 1 && index === trackBuilderDraft.episodes.length - 1) {
           const remove = document.createElement("button");
@@ -5235,6 +5280,7 @@
             trackBuilderDraft.episodes.pop();
             Object.values(trackBuilderDraft.placements).forEach(placements => delete placements[index]);
             Object.values(trackBuilderDraft.displayOverrides || {}).forEach(labels => delete labels[index]);
+            Object.values(trackBuilderDraft.mvqPoints||{}).forEach(points=>delete points[index]);
             renderTrackBuilder();
           });
           th.append(remove);
@@ -5247,6 +5293,7 @@
     ppeHead.className = "track-record__fixed-head track-record__ppe-head";
     ppeHead.rowSpan = 2;
     ppeHead.textContent = "PPE";
+    if(trackBuilderDraft.groupFormat==="tournament"){const pointsHead=document.createElement("th");pointsHead.className="track-record__fixed-head track-record__ppe-head";pointsHead.rowSpan=2;pointsHead.textContent="POINTS";numbersRow.append(pointsHead);}
     numbersRow.append(ppeHead);
     thead.append(numbersRow);
 
@@ -5288,8 +5335,9 @@
             episode.challengeType = select.value;
             customInput.hidden = true;
           }
+          phase7SaveBuilder();
         });
-        customInput.addEventListener("input", () => { episode.challengeType = customInput.value; });
+        customInput.addEventListener("input", () => { episode.challengeType = customInput.value; phase7SaveBuilder(); });
         th.append(select, customInput);
       }
       categoryRow.append(th);
@@ -5351,6 +5399,7 @@
       contestantName.className = "track-record__contestant-name";
       contestantName.textContent = queen.fullName || queen.nickname || id;
       contestant.append(contestantName);
+      phase7BuilderName(contestant,id,forExport);
       tr.append(contestant);
 
       const photo = document.createElement("td");
@@ -5372,17 +5421,20 @@
 
       let totalPpe = 0;
       let judgedEpisodes = 0;
+      let bracketTotal=0;
       trackBuilderDraft.episodes.forEach((episode, episodeIndex) => {
         const value = trackBuilderCanonicalPlacement(trackBuilderDraft.placements[id]?.[episodeIndex]);
-        const overrideText = value ? trackBuilderDraft.displayOverrides?.[id]?.[episodeIndex] : "";
+        const overrideText = value&&value!=="BLANK" ? trackBuilderDraft.displayOverrides?.[id]?.[episodeIndex] : "";
         const displayed = overrideText || trackBuilderDisplayPlacement(value, episodeIndex);
         const td = document.createElement("td");
         const emphasized = /(?:^|\+)(?:WIN|ELIM)(?=\+|$)/.test(value);
-        const afterExit = !value && trackBuilderPostExitBlank(id, episodeIndex);
-        td.className = `track-record__placement track-builder-placement ${value ? `placement-${trackBuilderPlacementClass(value, episodeIndex)}` : (afterExit ? "is-post-elimination" : "is-inactive")}${emphasized ? " has-strong-result" : ""}`;
+        const excludedBracket=trackBuilderDraft.groupFormat==="tournament"&&Number(episode.bracket)>0&&Number(trackBuilderDraft.groups?.[id])>0&&Number(episode.bracket)!==Number(trackBuilderDraft.groups[id]);
+        const afterExit = value === "BLANK" || (!value && (excludedBracket||trackBuilderPostExitBlank(id, episodeIndex)));
+        td.className = `track-record__placement track-builder-placement ${afterExit ? "is-post-elimination" : value ? `placement-${trackBuilderPlacementClass(value, episodeIndex)}` : "is-inactive"}${emphasized ? " has-strong-result" : ""}`;
         const text = document.createElement("span");
         text.className = "track-record__placement-main";
-        trackBuilderWritePlacement(text, displayed, Boolean(overrideText));
+        const roundNoteMatch=!overrideText&&String(displayed).match(/^SAFE \(ROUND ([1-6])\)$/i);
+        trackBuilderWritePlacement(text, roundNoteMatch?"SAFE":displayed, Boolean(overrideText));
         if (forExport) {
           td.append(text);
         } else {
@@ -5394,12 +5446,15 @@
           button.addEventListener("click", () => openTrackBuilderPicker(button, id, episodeIndex));
           td.append(button);
         }
+        if(roundNoteMatch){const note=document.createElement("span");note.className="track-record__placement-note";note.textContent=`(Round ${roundNoteMatch[1]})`;td.append(note);}
+        if(trackBuilderDraft.groupFormat==="tournament"&&Number(episode.bracket)>0&&!afterExit&&value){const base=["WIN","DOUBLE WIN"].includes(value)?3:value==="TOP2"?2:0;const mvq=Math.max(0,Number(trackBuilderDraft.mvqPoints?.[id]?.[episodeIndex])||0);bracketTotal+=base+mvq;const points=document.createElement("span");points.className="tournament-track-points";points.textContent=`+${base} PTS`;td.append(points);if(forExport){if(mvq){const bonus=document.createElement("span");bonus.className="tournament-track-mvq";bonus.textContent=`+${mvq} MVQ`;td.append(bonus);}}else{const input=document.createElement("input");input.className="track-builder-custom-type";input.type="number";input.min="0";input.max="50";input.step="1";input.placeholder="MVQ";input.setAttribute("aria-label",`${queen.nickname||queen.fullName} episode ${episodeIndex+1} MVQ points`);input.value=mvq?String(mvq):"";input.addEventListener("change",()=>{trackBuilderDraft.mvqPoints||={};trackBuilderDraft.mvqPoints[id]||={};trackBuilderDraft.mvqPoints[id][episodeIndex]=Math.min(50,Math.max(0,Math.floor(Number(input.value)||0)));renderTrackBuilder();});td.append(input);}}
         tr.append(td);
         if (value) {
           const score = trackBuilderPlacementPoints(value, episodeIndex);
           if (Number.isFinite(score)) { totalPpe += score; judgedEpisodes++; }
         }
       });
+      if(trackBuilderDraft.groupFormat==="tournament"){const pts=document.createElement("td");pts.className="track-record__ppe";pts.textContent=String(bracketTotal);tr.append(pts);}
       const ppeCell = document.createElement("td");
       ppeCell.className = "track-record__ppe";
       ppeCell.textContent = judgedEpisodes ? (totalPpe / judgedEpisodes).toFixed(2) : "0.00";
@@ -5410,14 +5465,31 @@
     return table;
   }
 
+  let phase7BuilderWrite=Promise.resolve(),phase7BuilderVersion=0;
+  function phase7ValidBuilder(d){return Boolean(d&&Array.isArray(d.contestants)&&d.contestants.length>=1&&d.contestants.length<=50&&d.contestants.every(id=>typeof id==="string")&&new Set(d.contestants).size===d.contestants.length&&Array.isArray(d.episodes)&&d.episodes.length>=1&&d.episodes.every(e=>e&&typeof e==="object"&&!Array.isArray(e))&&d.placements&&typeof d.placements==="object"&&!Array.isArray(d.placements));}
+  function phase7SaveBuilder(){if(!trackBuilderDraft||fullSimulatorResetInProgress||state.simulatorMode!=="track-builder")return;const version=++phase7BuilderVersion,d=structuredClone(trackBuilderDraft);phase7BuilderWrite=phase7BuilderWrite.catch(()=>{}).then(async()=>{if(version!==phase7BuilderVersion||fullSimulatorResetInProgress)return;await localExclusive(async()=>localCommit([await localEncode("track_builder","current",d)]));localDraftError(null);}).catch(error=>localDraftError(error));}
+  async function phase7UpdateBuilderResume(){const btn=document.getElementById("phase7ResumeBuilder"),wrap=document.getElementById("phase7ResumeBuilderWrap");if(!btn)return;btn.hidden=true;if(wrap)wrap.hidden=true;if(state.simulatorMode!=="track-builder")return;try{await phase7BuilderWrite;const d=await localDecode(await localRead("track_builder","current"));if(state.simulatorMode==="track-builder"&&phase7ValidBuilder(d)){btn.hidden=false;if(wrap)wrap.hidden=false;}}catch{}}
+  async function phase7ResumeBuilder(){if(state.simulatorMode!=="track-builder"||state.activeScreen!=="cast")return;try{await phase7BuilderWrite;const d=await localDecode(await localRead("track_builder","current"));if(!phase7ValidBuilder(d))throw new Error("No saved track record found.");if(d.contestants.some(id=>!queenFromId(id)))throw new Error("A contestant in the saved track record is no longer available.");state.selectedIds=[...d.contestants];state.castSize=d.contestants.length;els.castSize.value=String(state.castSize);els.castSizeValue.textContent=String(state.castSize);els.targetCount.textContent=String(state.castSize);setRangeFill(els.castSize);renderCast();trackBuilderDraft=d;transitionBetweenScreens(els.castScreen,els.trackBuilderScreen,"builder",renderTrackBuilder);}catch(e){window.alert(cloudErrorMessage(e));}}
+  function phase7BuilderControls(){
+    const host=document.getElementById("phase7BuilderControls");if(!host||!trackBuilderDraft)return;host.replaceChildren();const draft=trackBuilderDraft;
+    const mode=document.createElement("select");mode.className="setup-select";mode.setAttribute("aria-label","Track record format");mode.append(new Option("REGULAR",""),...Object.keys(PHASE7_PREMIERE_COLORS).map(k=>new Option(PREMIERE_FORMATS[k].label,k)),new Option("TOURNAMENT","tournament"));mode.value=draft.groupFormat||"";mode.addEventListener("change",()=>{draft.groupFormat=mode.value;draft.groupColors=null;draft.groups={};if(mode.value){const count=mode.value==="tournament"?Number(draft.bracketCount||3):2;draft.contestants.forEach((id,index)=>{draft.groups[id]=Math.min(count,Math.floor(index*count/draft.contestants.length)+1);});}if(mode.value==="season15"){draft.episodes[0].label="1/2";draft.episodes.slice(1).forEach((e,i)=>e.label=String(i+3));}renderTrackBuilder();});host.append(mode);
+    if(draft.groupFormat==="tournament"){
+      const count=document.createElement("select");count.className="setup-select";[2,3,4,5,6].forEach(n=>count.add(new Option(`${n} BRACKETS`,String(n))));count.value=String(draft.bracketCount||3);count.addEventListener("change",()=>{draft.bracketCount=Number(count.value);for(const ep of draft.episodes)if(Number(ep.bracket)>draft.bracketCount)ep.bracket=0;for(const id of Object.keys(draft.groups||{}))if(Number(draft.groups[id])>draft.bracketCount)draft.groups[id]=0;renderTrackBuilder();});host.append(count);
+      draft.bracketColors ||= ["#EF873D","#A16ED2","#5AB87E","#33D3F5","#FFEF3C","#DB4FA2"];
+      for(let i=0;i<Number(count.value);i++){const input=document.createElement("input");input.className="tournament-color-picker";input.type="color";input.value=draft.bracketColors[i];input.setAttribute("aria-label",`Bracket ${i+1} color`);input.addEventListener("change",()=>{draft.bracketColors[i]=input.value;renderTrackBuilder();});host.append(input);}
+    }else if(draft.groupFormat){[1,2].forEach(g=>host.append(phase7ColorControls(draft.groupFormat,draft,g,()=>{const table=makeTrackBuilderTable();els.trackBuilderScroll.replaceChildren(table);phase7SaveBuilder();})));const reset=document.createElement("button");reset.className="control-btn";reset.textContent="RESTORE COLORS";reset.addEventListener("click",()=>{draft.groupColors=null;renderTrackBuilder();});host.append(reset);}
+  }
+  function phase7BuilderName(cell,id,forExport){const d=trackBuilderDraft;if(!d.groupFormat)return;d.groups||={};d.bracketColors||=["#EF873D","#A16ED2","#5AB87E","#33D3F5","#FFEF3C","#DB4FA2"];const g=Number(d.groups[id]||0),t=d.groupFormat==="tournament";if(g&&(!t||g<=Number(d.bracketCount||3))){const colors=t?[d.bracketColors[g-1],contrastTextColor(d.bracketColors[g-1])]:phase7Palette(d.groupFormat,d)[g-1];phase7PaintName(cell,colors,g,d.groupFormat==="porkchop"?"":`(${t?"Bracket":"Group"} ${g})`);}if(!forExport){const sel=document.createElement("select");sel.className="track-builder-challenge-select phase7-group-select";sel.setAttribute("aria-label","Group assignment");sel.title="Change group assignment";sel.add(new Option("—","0"));for(let i=1;i<=(t?Number(d.bracketCount||3):2);i++)sel.add(new Option(d.groupFormat==="porkchop"?(i===1?"WINNERS":"LOSERS"):`${t?"BRACKET":"GROUP"} ${i}`,String(i)));sel.value=String(g);sel.addEventListener("change",()=>{d.groups[id]=Number(sel.value);renderTrackBuilder();});cell.append(sel);}}
   function renderTrackBuilder() {
     if (!els.trackBuilderScroll || !trackBuilderDraft) return;
     closeTrackBuilderPicker();
+    phase7BuilderControls();
     const scrollX = els.trackBuilderScroll.scrollLeft;
     const scrollY = els.trackBuilderScroll.scrollTop;
     els.trackBuilderScroll.replaceChildren(makeTrackBuilderTable());
     els.trackBuilderScroll.scrollLeft = scrollX;
     els.trackBuilderScroll.scrollTop = scrollY;
+    phase7SaveBuilder();
     [
       [els.trackBuilderRankToggleBtn, trackBuilderDraft.showRank !== false],
       [els.trackBuilderFlagToggleBtn, trackBuilderDraft.showFlag !== false],
@@ -5577,6 +5649,7 @@
       simulationSeed: null,
       assassinOverrides: {},
       rupaulMode: false,
+      semiGodMode: false,
       bouletsMode: false,
       rupaulOverrides: {},
       bouletsOverrides: {},
@@ -5633,9 +5706,14 @@
       specialChallenges: new Set(),
       lalaparuzaTop: "0",
       nonelimLalaparuzaTop: "8",
+      smackdownTop: "8",
+      woodenBeaverTop: "0",
+      choiceAdventureTop: "0",
+      midseasonRateTop: "0",
       awards: new Set(["mx-congeniality"]),
       productionControls: new Set(),
       rupaulMode: false,
+      semiGodMode: false,
       bouletsMode: false,
       disableChallengeRiggory: false,
       disableLipSyncRiggory: false,
@@ -5754,7 +5832,7 @@
   }
 
   function premiereChallengeSlotCount() {
-    return ["season6", "season12", "season14", "rateaqueen", "rateaqueen17", "porkchop"].includes(state.seasonSetup.premiereFormat) ? 2 : 1;
+    return ["global-all-stars", "season6", "season12", "season14", "rateaqueen", "rateaqueen17", "porkchop"].includes(state.seasonSetup.premiereFormat) ? 2 : 1;
   }
 
   function ensurePremiereChallengeCategories() {
@@ -5884,7 +5962,7 @@
       const goldenBeaverConflict = isGoldenBeaverFormat() && option.value === "rateaqueen";
       const goldenBaguetteConflict = isGoldenBaguetteFormat() && ["rateaqueen", "rateaqueen17"].includes(option.value);
       const heartSuccessorConflict = isHeartSuccessorFormat() && ["rateaqueen", "rateaqueen17"].includes(option.value);
-      option.disabled = state.castSize < minCast || goldenBeaverConflict || goldenBaguetteConflict || heartSuccessorConflict || (["roses-thorns", "leg-up"].includes(option.value) && !["regular", "golden-beaver", "golden-dam", "golden-baguette", "heart-successor", "lucky-coin", "all-stars-legacy", "lipsync-assassin", "format-switch"].includes(state.seasonSetup.eliminationFormat));
+      option.disabled = state.castSize < minCast || (["season15","global-all-stars"].includes(option.value) && state.seasonSetup.eliminationFormat !== "regular") || goldenBeaverConflict || goldenBaguetteConflict || heartSuccessorConflict || (["roses-thorns", "leg-up"].includes(option.value) && !["regular", "golden-beaver", "golden-dam", "golden-baguette", "heart-successor", "lucky-coin", "all-stars-legacy", "lipsync-assassin", "format-switch"].includes(state.seasonSetup.eliminationFormat));
     });
 
     const selectedOption = [...select.options].find((option) => option.value === state.seasonSetup.premiereFormat);
@@ -5936,6 +6014,30 @@
     return wrap;
   }
 
+  const PHASE7_PREMIERE_COLORS={"global-all-stars":[["#1E2F8C","#DFB248"],["#DFB248","#1E2F8C"]],season6:[["#000000","#F0188C"],["#FFFFFF","#000000"]],season12:[["#C10000","#FFFFFF"],["#0C0284","#FFFFFF"]],porkchop:[["#C5F3FF","#9C76B5"],["#FFFFC9","#9C76B5"]],season14:[["#33D3F5","#623A72"],["#FFEF3C","#623A72"]],season15:[["#DB4FA2","#FFFFFF"],["#000000","#FFFFFF"]],rateaqueen:[["#4E8185","#FAFA31"],["#FAFA31","#012A36"]],rateaqueen17:[["#04568B","#E3F0F8"],["#E3F0F8","#04568B"]]};
+  function phase7Palette(format,setup){return setup?.groupColors?.length===2?setup.groupColors:structuredClone(PHASE7_PREMIERE_COLORS[format]||[]);}
+  function phase7PaintName(cell,colors,group,label){
+    const valid = value => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value||""));
+    if(!colors || !valid(colors[0]) || !valid(colors[1])) return;
+    cell.classList.add("track-record__contestant--tournament","phase7-group-name");
+    cell.style.setProperty("background-color",colors[0],"important");
+    cell.style.setProperty("color",colors[1],"important");
+    if(label){const note=document.createElement("span");note.className="track-record__contestant-bracket";note.textContent=label;cell.append(note);}
+  }
+
+  function phase7ColorControls(format,setup,group,onChange){
+    const bar=document.createElement("div");bar.className="tournament-drop-color-controls phase7-premiere-colors";
+    const colors=phase7Palette(format,setup);if(!colors.length)return bar;setup.groupColors=colors;
+    ["BACKGROUND","FONT"].forEach((label,i)=>{
+      const wrapper=document.createElement("label");wrapper.className="setup-card__label";
+      const caption=document.createElement("span");caption.textContent=label;
+      const input=document.createElement("input");input.type="color";input.className="tournament-color-picker";input.value=colors[group-1][i];input.setAttribute("aria-label",label+" GROUP "+group);
+      input.addEventListener("input",()=>{setup.groupColors[group-1][i]=input.value;onChange();});
+      wrapper.append(caption,input);bar.append(wrapper);
+    });return bar;
+  }
+
+  function phase7RuntimeName(cell,runtime,id){const format=runtime?.seasonSetupSnapshot?.premiereFormat||runtime?.premiereSetupSnapshot?.format;const setup=runtime?.premiereSetupSnapshot||{};if(!PHASE7_PREMIERE_COLORS[format])return;if(format==="global-all-stars"&&!setup.group2Ids?.length&&!(runtime.episodes||[]).some(e=>e.premiereMode===format&&e.premiereGroup===2))return;let group=setup.group1Ids?.some(x=>normalizeContestantId(x)===normalizeContestantId(id))?1:setup.group2Ids?.some(x=>normalizeContestantId(x)===normalizeContestantId(id))?2:0;if(format==="porkchop"){const ep=(runtime.episodes||[]).find(e=>e.premiereGroup===1&&e.premiereMode==="porkchop-group");const ep2=(runtime.episodes||[]).find(e=>e.premiereGroup===2&&e.premiereMode==="porkchop-group");group=ep?.castIds?.includes(id)?1:ep2?.castIds?.includes(id)?2:0;}if(!group&&format!=="porkchop"){const opening=(runtime.episodes||[]).filter(e=>e.isPremiere);for(const ep of opening){if(ep.premiereGroup&&((ep.competitionCastIds||ep.castIds||[]).includes(id))){group=ep.premiereGroup;break;}}}if(group)phase7PaintName(cell,phase7Palette(format,setup)[group-1],group,format==="porkchop"?"":`(Group ${group})`);}
   function renderPremiereSetup() {
     ensurePremiereSetupState();
     const format = state.seasonSetup.premiereFormat;
@@ -6120,7 +6222,7 @@
           if (state.premiereSetup.selectedQueenId) moveContestant(state.premiereSetup.selectedQueenId, groupNumber);
         });
 
-        box.append(heading, members);
+        box.append(heading,phase7ColorControls(format,state.premiereSetup,groupNumber,()=>{invalidateSeasonRuntime();persistState();}), members);
         return box;
       };
 
@@ -6167,6 +6269,7 @@
       paintPortrait();
     }
 
+    if(format==="porkchop"){const groups=document.createElement("div");groups.className="premiere-drop-groups";[1,2].forEach(g=>{const box=document.createElement("section");box.className="premiere-drop-box";const title=document.createElement("h2");title.className="premiere-drop-box__title";title.textContent=g===1?"WINNERS":"LOSERS";box.append(title,phase7ColorControls(format,state.premiereSetup,g,()=>{invalidateSeasonRuntime();persistState();}));groups.append(box);});els.premiereSetupContent.append(groups);}
     appendFirstEpisodeChallengeChoices();
     els.continuePremiereBtn.disabled = !premiereSetupIsValid();
   }
@@ -7646,6 +7749,11 @@
     else card.removeAttribute("title");
   }
 
+  function phase7SyncSchedules(){
+    const max=state.castSize-(premiereCanPreserveCast()?0:1), floor=Math.max(2,state.finalistsSize)+Number(musicVideoSemifinalEnabled());
+    const specs={"midseason-rate-a-queen":["midseasonRateTop",Math.max(7,floor+2),Math.min(max,state.castSize-2),false],"choose-your-own-adventure":["choiceAdventureTop",Math.max(8,floor+2),max,true],"wooden-beaver":["woodenBeaverTop",Math.max(5,floor+1),max,false],"lalaparuza-smackdown":["smackdownTop",Math.max(5,floor+1),max,false]};
+    document.querySelectorAll("[data-phase7-schedule]").forEach(row=>{const kind=row.dataset.phase7Schedule,[key,min,upper,even]=specs[kind];const input=row.querySelector("select");row.hidden=!state.seasonSetup.specialChallenges.has(kind);const values=Array.from({length:Math.max(0,upper-min+1)},(_,i)=>upper-i).filter(n=>!even||n%2===0);input.replaceChildren(new Option("RANDOM","0"),...values.map(n=>new Option(`AT TOP ${n}`,String(n))));const chosen=String(state.seasonSetup[key]||"0");input.value=values.includes(Number(chosen))?chosen:"0";state.seasonSetup[key]=input.value;});
+  }
   function syncSetupCompatibilityAvailability() {
     const format = String(state.seasonSetup?.eliminationFormat || "regular");
     const castSize = Math.floor(Number(state.castSize) || 0);
@@ -7715,6 +7823,7 @@
     const nonelimAllowed = state.simulatorMode === "drag-race" && !teams && !tournament && !allWinners && !allStars9 && !thailand && castSize >= finalistSize + 3;
     setCheckbox("specialChallenge", "nonelim-lalaparuza", nonelimAllowed);
     setCheckbox("specialChallenge", "choose-your-own-adventure", choiceAdventureSeasonEligible());
+    phase7SyncSchedules();
     const nonelimRow = document.querySelector("#nonelimLalaparuzaScheduleRow");
     const nonelimSelect = document.querySelector("#nonelimLalaparuzaTop");
     if (nonelimRow) nonelimRow.hidden = !nonelimAllowed || !state.seasonSetup.specialChallenges.has("nonelim-lalaparuza");
@@ -8081,6 +8190,9 @@
 
     setCheckbox("productionControl", "disable-challenge-riggory", true);
     setCheckbox("productionControl", "disable-lipsync-riggory", true);
+    setCheckbox("productionControl", "force-floppers", state.seasonSetup.eliminationFormat==="regular" && castSize>=9);
+    setCheckbox("productionControl", "force-all-bottom", state.seasonSetup.eliminationFormat==="regular" && castSize>=8 && !state.seasonSetup.specialChallenges.has("lalaparuza-smackdown"));
+    syncRuPaulModeUi();
     setCheckbox("productionControl", "force-double-shantay", true);
     setCheckbox("productionControl", "force-double-sashay", true);
 
@@ -8092,6 +8204,7 @@
     );
 
     syncMusicVideoSemifinalAvailability();
+    phase7SyncSchedules();
 
     const premiereSelect = document.querySelector("#premiereFormat");
     const finaleSelect = document.querySelector("#finaleFormat");
@@ -8494,7 +8607,7 @@
   async function phase4ImportRelationshipsFromUniverse() {
     const button=document.getElementById("relationshipImportBtn");
     const note=document.getElementById("relationshipImportStatus");
-    if (!cloudSession?.user?.id || !cloudClient) { if(note) note.textContent="Log in to import relationships from My Universe."; return; }
+    if (!cloudSession?.user?.id || !cloudClient) { if(note) note.textContent="Local storage is unavailable."; return; }
     if (state.activeScreen !== "relationships" || bmIsMode()) return;
     if (!window.confirm("Import the most recently saved relationship for each pair who competed together? Existing scores for matching pairs will be replaced; all other scores stay unchanged.")) return;
     const owner=String(cloudSession.user.id), ids=[...state.selectedIds].map(String);
@@ -9961,8 +10074,9 @@
   }
 
   function scheduledAllBottomLalaparuzaDue(episode, participants, seasonFlags, isOpeningPremiere = false) {
-    if (!rupaulModeEnabled()) return false;
-    const target = Number(state.seasonSetup?.lalaparuzaTop) || 0;
+    const force=state.seasonSetup.productionControls?.has("force-all-bottom");
+    if (!rupaulModeEnabled() && !force) return false;
+    const target = Number(state.seasonSetup?.lalaparuzaTop) || (force?Math.min(11,Math.max(7,state.castSize-2)):0);
     return target >= 7 && target <= 11 && state.castSize >= target && participants.length <= target &&
       allBottomLalaparuzaEligible(episode, participants, seasonFlags, isOpeningPremiere);
   }
@@ -10000,7 +10114,7 @@
     }
 
     if (
-      !seasonFlags.floppersUsed &&
+      !state.seasonSetup.productionControls?.has("force-floppers") && !seasonFlags.floppersUsed &&
       count >= 8 &&
       counts.SLAY === 0 &&
       counts.GREAT <= 1 &&
@@ -10029,7 +10143,7 @@
       ? 40 : weakPerformances >= Math.ceil(count * 0.60)
         ? 12 : weakPerformances >= Math.ceil(count * 0.40) ? 7 : 0;
     if (
-      allBottomLalaparuzaEligible(episode, participants, seasonFlags, isOpeningPremiere) &&
+      !state.seasonSetup.productionControls?.has("force-all-bottom") && allBottomLalaparuzaEligible(episode, participants, seasonFlags, isOpeningPremiere) &&
       goodOrBetter >= 1 &&
       counts.SLAY <= 1 &&
       lalaparuzaChance > 0 &&
@@ -10059,8 +10173,18 @@
     return true;
   }
 
-  function luckyCoinScoreForQueen(maxi, id) {
-    return judgingFinalScoreForQueen(maxi, id);
+  function luckyCoinScoreForQueen(maxi, queenId) {
+    const key = normalizeContestantId(queenId);
+    const runway = (maxi?.runwayResults || []).find(
+      (entry) => normalizeContestantId(entry.id) === key
+    );
+    if (runway && Number.isFinite(Number(runway.adjustedScore))) {
+      return Number(runway.adjustedScore);
+    }
+    const performance = (maxi?.performances || []).find(
+      (entry) => normalizeContestantId(entry.id) === key
+    );
+    return Number(performance?.adjustedScore ?? performance?.score ?? 999);
   }
 
   function applyLuckyCoinJudging(episode, participants = []) {
@@ -10138,15 +10262,7 @@
     ]));
   }
 
-  function slayersCompetitiveTopIds(maxi, participants) {
-    const rows = (maxi?.performances || []).filter(row => participants.some(q => normalizeContestantId(q.id) === normalizeContestantId(row.id)));
-    const byAdjusted = (a, b) => judgingFinalScoreForQueen(maxi, a.id) - judgingFinalScoreForQueen(maxi, b.id);
-    const strong = rows.filter(row => Number(row.score) < 16).sort(byAdjusted);
-    if (strong.length >= 2) return strong.map(row => row.id);
-
-    const others = rows.filter(row => Number(row.score) >= 16).sort((a,b) => Number(a.score) - Number(b.score) || byAdjusted(a,b));
-    return [...strong, ...others.slice(0, 2 - strong.length)].map(row => row.id);
-  }
+  
 
   function applyAutomaticSpecialJudgingEvent(episode, participants, event, seasonFlags, priorEpisodes = []) {
     if (!event?.kind || !episode?.maxiChallenge) return;
@@ -10167,9 +10283,9 @@
     episode.specialJudgingEvent = maxi.specialJudgingEvent;
 
     if (event.kind === "slayers") {
-      const topIds = slayersCompetitiveTopIds(maxi, participants);
-      const topKeys = new Set(topIds.map(normalizeContestantId));
-      const safeIds = allIds.filter(id => !topKeys.has(normalizeContestantId(id)));
+      const safeIds = participants.length > 8 ? rawSorted.slice(-3).map((item) => item.id) : [];
+      const safeKeys = new Set(safeIds.map((id) => normalizeContestantId(id)));
+      const topIds = adjustedSortedIds.filter((id) => !safeKeys.has(normalizeContestantId(id)));
       const top2Ids = topIds.slice(0, 2);
       top2Ids.forEach((id) => { placements[id] = "TOP2"; });
       topIds.slice(2).forEach((id) => { placements[id] = "HIGH"; });
@@ -10356,7 +10472,7 @@
     const history = competitiveReputationForQueen(queenId, priorEpisodes || []);
     const favoritism = Number(history.favoritism || 0);
     const unfavoritism = Number(history.unfavoritism || 0);
-    return Math.max(-2, Math.min(2, (unfavoritism - favoritism) * 0.25));
+    return favoritism;
   }
 
   function judgingFinalScoreForQueen(maxi, queenId) {
@@ -10426,7 +10542,6 @@
 
   function pairJudgingPools(maxi) {
     const orderedPairs = [...(maxi.teamScores || [])]
-      .map(pair => ({ ...pair, average: pair.memberIds?.length ? pair.memberIds.reduce((sum, id) => sum + judgingFinalScoreForQueen(maxi, id), 0) / pair.memberIds.length : Number(pair.average ?? 999) }))
       .sort((a, b) => a.average - b.average);
 
     const pairCount = orderedPairs.length;
@@ -10481,12 +10596,7 @@
     return result;
   }
 
-  function rivalCompetitivePools(maxi, participants, scoreById, results) {
-    const winners = new Set(results.map(pair => normalizeContestantId(pair.winnerId)));
-    const ranked = participants.map(queen => ({ id: queen.id, score: (scoreById.get(normalizeContestantId(queen.id)) ?? 999) - (winners.has(normalizeContestantId(queen.id)) ? 1 : 0) }));
-    const pools = selectIndividualJudgingPools(ranked);
-    return { ...pools, ranked };
-  }
+  
 
   function finalizeMaxiChallengeScores(episode, participants, priorEpisodes = []) {
     const maxi = episode.maxiChallenge;
@@ -10503,6 +10613,7 @@
       advantageById.set(mini.winnerIds[0], Number(mini.advantageLevel));
     }
 
+    for(const group of episode.splitOpening||[]){const mini=group.miniChallenge;if(mini?.occurs&&mini.winnerIds?.length===1&&Number(mini.advantageLevel)>0)advantageById.set(mini.winnerIds[0],Number(mini.advantageLevel));}
     const legUpSource = priorEpisodes.find(source => source.legUp?.lipsyncWinnerId);
     const legUpId = legUpSource?.legUp?.lipsyncWinnerId;
     if (legUpId && participants.some(q => q.id === legUpId) && !priorEpisodes.some(source => source.number > legUpSource.number && ((source.maxiChallenge?.performances || []).some(row => row.id === legUpId && row.legUpAdvantage > 0) || (source.eliminatedIds || []).includes(legUpId) || (source.departures || []).some(row => row.id === legUpId)))) {
@@ -10610,7 +10721,7 @@
     maxi.judgingScoreById = Object.fromEntries(participants.map((queen) => [
       queen.id, regularIndividualScoreById.get(normalizeContestantId(queen.id)) ?? 999,
     ]));
-    maxi.judgingScoreVersion = 4;
+    maxi.judgingScoreVersion = 5;
 
     maxi.teamScores.forEach((group) => {
       const memberScores = group.memberIds.map((id) => regularIndividualScoreById.get(normalizeContestantId(id)))
@@ -10662,16 +10773,10 @@
         maxi, participants, regularIndividualScoreById, selectedBest
       );
       maxi.rivalResults = results;
-      maxi.rivalBattleWinnerIds = results.map(pair => pair.winnerId);
-      maxi.rivalBattleLoserIds = results.map(pair => pair.loserId);
-      const pools = rivalCompetitivePools(maxi, participants, regularIndividualScoreById, results);
-      topPoolIds = pools.topPoolIds;
-      bottomPoolIds = pools.bottomPoolIds;
-      maxi.rivalTopIds = [...topPoolIds];
-      const topKeys = new Set(topPoolIds.map(normalizeContestantId));
-      maxi.rivalBottomIds = participants.map(q => q.id).filter(id => !topKeys.has(normalizeContestantId(id)));
-      pools.ranked.forEach(row => regularIndividualScoreById.set(normalizeContestantId(row.id), row.score));
-      maxi.judgingScoreById = Object.fromEntries(pools.ranked.map(row => [row.id, row.score]));
+      maxi.rivalTopIds = results.map((pair) => pair.winnerId);
+      maxi.rivalBottomIds = results.map((pair) => pair.loserId);
+      topPoolIds = [...maxi.rivalTopIds];
+      bottomPoolIds = [...maxi.rivalBottomIds];
       maxi.judgedAsPairs = false;
       maxi.judgedAsTeams = false;
       maxi.pairJudgingMode = "rivals";
@@ -10726,7 +10831,7 @@
       maxi.safePairNames = [];
       maxi.bottomPairNames = [];
     } else {
-      const pools = selectIndividualJudgingPools(maxi.performances.map(row => ({ ...row, score: judgingFinalScoreForQueen(maxi, row.id) })));
+      const pools = selectIndividualJudgingPools(maxi.performances);
       topPoolIds = pools.topPoolIds;
       bottomPoolIds = pools.bottomPoolIds;
       maxi.topTeamName = "";
@@ -10739,29 +10844,39 @@
 
     topPoolIds = uniqueValidParticipantIds(topPoolIds, participants);
     bottomPoolIds = uniqueValidParticipantIds(bottomPoolIds, participants);
+    if (!maxi.rivalPairs && !maxi.judgedAsPairs && !maxi.judgedAsTeams) {
+      const originalTopKeys = new Set(topPoolIds.map(normalizeContestantId));
+      participants.forEach((queen) => {
+        const key = normalizeContestantId(queen.id);
+        if (!originalTopKeys.has(key)) {
+          regularIndividualScoreById.set(key, adjustedById.get(key) ?? 999);
+        }
+      });
+      maxi.judgingScoreById = Object.fromEntries(participants.map((queen) => [
+        queen.id, regularIndividualScoreById.get(normalizeContestantId(queen.id)) ?? 999,
+      ]));
+    }
 
     if (
       isGoldenBeaverFormat() &&
       episode?.premiereMode === "normal" &&
       participants.length >= 5
     ) {
-      const ranked = participants.map(q => q.id).sort((a, b) => judgingFinalScoreForQueen(maxi, a) - judgingFinalScoreForQueen(maxi, b));
-      const protectedKeys = new Set(directorProtectedContestantIds(episode).map(normalizeContestantId));
-      bottomPoolIds = ranked.filter(id => id !== ranked[0] && !protectedKeys.has(normalizeContestantId(id))).slice(-3);
-      const dangerKeys = new Set(bottomPoolIds.map(normalizeContestantId));
-      topPoolIds = uniqueValidParticipantIds([ranked[0], ...topPoolIds], participants).filter(id => !dangerKeys.has(normalizeContestantId(id)));
+      const blockedTop = new Set(topPoolIds.map((id) => normalizeContestantId(id)));
+      const beaverBottomCandidates = participants
+        .map((queen) => queen.id)
+        .filter((id) => !blockedTop.has(normalizeContestantId(id)))
+        .sort((a, b) =>
+          (regularIndividualScoreById.get(normalizeContestantId(b)) ??
+            adjustedById.get(normalizeContestantId(b)) ?? -999) -
+          (regularIndividualScoreById.get(normalizeContestantId(a)) ??
+            adjustedById.get(normalizeContestantId(a)) ?? -999)
+        );
 
-      if (maxi.rivalPairs) {
-        maxi.rivalTopIds = [...topPoolIds];
-        const topKeys = new Set(topPoolIds.map(normalizeContestantId));
-        maxi.rivalBottomIds = participants.map(q => q.id).filter(id => !topKeys.has(normalizeContestantId(id)));
-      }
-      pairPools = null;
-      maxi.judgedAsPairs = false;
-      maxi.judgedAsTeams = false;
-      maxi.regularTemporaryTeamJudging = false;
-      maxi.pairJudgingMode = maxi.rivalPairs ? "rivals" : "individual";
-      maxi.wholeTeamWins = false;
+      bottomPoolIds = uniqueValidParticipantIds(
+        beaverBottomCandidates,
+        participants
+      ).slice(0, 3);
     }
 
     maxi.goldenBaguetteLowIds = [];
@@ -11900,16 +12015,9 @@
     );
   }
 
-  function competitiveLipSyncScore(neutralScore, reputation = 0, neutralOnly = false) {
-    const score = Number(neutralScore) || 0;
-    if (neutralOnly || lipSyncRiggoryDisabled()) return score;
-    const adjustment = Math.max(-1.5, Math.min(1.5, (Number(reputation) || 0) * 0.25));
-    return score + adjustment;
-  }
+  
 
-  function competitiveDoubleSaveEligible(performances) {
-    return performances.length === 2 && performances.every(row => Number(row.neutralScore) >= 8) && Math.abs(performances[0].neutralScore - performances[1].neutralScore) <= 3;
-  }
+  
 
   function lipSyncRiggoryDisabled() {
     const controls = state.seasonSetup?.productionControls;
@@ -12008,7 +12116,7 @@
     return Number(state.castSize) >= 9 || (Number(state.castSize) === 8 && premiereCanPreserveCast());
   }
   function premiereCanPreserveCast() {
-    return ["nonelimtop2", "nonelimrateaqueen", "par", "slayers", "season12", "season9", "rateaqueen", "roses-thorns", "leg-up"].includes(state.seasonSetup.premiereFormat);
+    return ["global-all-stars", "nonelimtop2", "nonelimrateaqueen", "par", "slayers", "season12", "season9", "rateaqueen", "roses-thorns", "leg-up"].includes(state.seasonSetup.premiereFormat);
   }
   function normalizeSpecialScheduleSettings() {
     if (state.simulatorMode !== "drag-race") return;
@@ -12032,10 +12140,13 @@
     const protect = top => { if (top > 0 && count > top) floor = Math.max(floor, top); };
     if (isSwitchFormat() && !episode?.formatSwitchTransition && !prior.some(e => e.formatSwitchTransition)) protect(switchTop());
     if (has("nonelim-lalaparuza") && !done("nonelim-lalaparuza")) protect(Number(state.seasonSetup.nonelimLalaparuzaTop) || 8);
-    if (!specialTop8Conflict() && ((has("slay-off-extravaganza") && !done("slay-off-extravaganza")) || (has("lalaparuza-smackdown") && !done("lalaparuza-smackdown")))) protect(8);
+    if (!specialTop8Conflict() && has("slay-off-extravaganza") && !done("slay-off-extravaganza")) protect(8);
+    if (has("lalaparuza-smackdown") && !done("lalaparuza-smackdown")) protect(Number(state.seasonSetup.smackdownTop)||8);
+    if(has("midseason-rate-a-queen")&&!done("midseason-rate-a-queen")) protect(Number(state.seasonSetup.midseasonRateTop)||0);
+    if(has("wooden-beaver")&&!prior.some(e=>e.woodenBeaver?.used)&&!episode.woodenBeaver?.used) protect(Number(state.seasonSetup.woodenBeaverTop)||0);
     if (has("choose-your-own-adventure") && !done("choose-your-own-adventure") && state.seasonSetup.premiereFormat !== "rateaqueen") {
       const format = episode?.effectiveFormat || (isSwitchFormat() ? state.seasonSetup.formatSwitchStart : state.seasonSetup.eliminationFormat);
-      if (["regular", "golden-beaver"].includes(format) && (!isSwitchFormat() || switchTop() !== 8 || count > 8)) protect(8);
+      if (["regular", "golden-beaver"].includes(format) && (!isSwitchFormat() || switchTop() !== 8 || count > 8)) protect(Number(state.seasonSetup.choiceAdventureTop)||8);
     }
     return floor;
   }
@@ -12908,7 +13019,7 @@
   function rosconDrawEpisodeNumber(format = state.seasonSetup?.premiereFormat) {
     const premiere = String(format || "regular").toLowerCase();
     if (premiere === "porkchop") return 4;
-    if (["season12", "season14"].includes(premiere)) return 3;
+    if (["global-all-stars", "season12", "season14"].includes(premiere)) return 3;
     return 1;
   }
 
@@ -12931,7 +13042,7 @@
   function goldenChocolateSelectionEpisodeNumber(format = state.seasonSetup?.premiereFormat) {
     const premiere = String(format || "regular").toLowerCase();
     if (premiere === "porkchop") return 4;
-    if (["season12", "season14", "rateaqueen"].includes(premiere)) return 3;
+    if (["global-all-stars", "season12", "season14", "rateaqueen"].includes(premiere)) return 3;
     if (premiere === "season9") return 2;
     return 1;
   }
@@ -14062,7 +14173,7 @@
       .filter((performance) => participants.some(
         (queen) => normalizeContestantId(queen.id) === normalizeContestantId(performance.id)
       ))
-      .sort((a, b) => allStarsLegacyJudgingScore(maxi, a.id) - allStarsLegacyJudgingScore(maxi, b.id));
+      .sort((a, b) => allStarsLegacyPerformanceScore(maxi, a.id) - allStarsLegacyPerformanceScore(maxi, b.id));
     const count = sorted.length;
     const ids = sorted.map((item) => item.id);
     const score = (id) => allStarsLegacyJudgingScore(maxi, id);
@@ -14172,7 +14283,7 @@
       .filter((performance) => participants.some(
         (queen) => normalizeContestantId(queen.id) === normalizeContestantId(performance.id)
       ))
-      .sort((a, b) => allStarsLegacyJudgingScore(maxi, a.id) - allStarsLegacyJudgingScore(maxi, b.id));
+      .sort((a, b) => allStarsLegacyPerformanceScore(maxi, a.id) - allStarsLegacyPerformanceScore(maxi, b.id));
 
     const topGroupSize = participants.length <= 10 ? 4 : 5;
     const preliminaryTopIds = ordered.slice(0, Math.min(topGroupSize, ordered.length)).map((item) => item.id);
@@ -14415,7 +14526,7 @@
       .filter((performance) => participants.some(
         (contestant) => normalizeContestantId(contestant.id) === normalizeContestantId(performance.id)
       ))
-      .sort((a, b) => allStarsLegacyJudgingScore(maxi, a.id) - allStarsLegacyJudgingScore(maxi, b.id));
+      .sort((a, b) => allStarsLegacyPerformanceScore(maxi, a.id) - allStarsLegacyPerformanceScore(maxi, b.id));
 
     const topGroupSize = participants.length <= 10 ? 4 : 5;
     const preliminaryTopIds = ordered.slice(0, Math.min(topGroupSize, ordered.length)).map((item) => item.id);
@@ -14624,7 +14735,7 @@
     const performances = performers.map((contestant) => {
       const base = generateNeutralLipSyncPerformance(contestant, song, event);
       const finaleScore = Number(reputation.get(normalizeContestantId(contestant.id)) || 0);
-      return { ...base, finaleScore, finalScore: competitiveLipSyncScore(base.neutralScore, finaleScore) };
+      return { ...base, finaleScore, finalScore: Number(base.finalScore || 0) + finaleScore };
     });
     const ordered = [...performances].sort((a, b) => b.finalScore - a.finalScore);
     const bestScore = ordered[0]?.finalScore;
@@ -14887,7 +14998,7 @@
       .filter((performance) => participants.some(
         (queen) => normalizeContestantId(queen.id) === normalizeContestantId(performance.id)
       ))
-      .sort((a, b) => allStarsLegacyJudgingScore(maxi, a.id) - allStarsLegacyJudgingScore(maxi, b.id));
+      .sort((a, b) => allStarsLegacyPerformanceScore(maxi, a.id) - allStarsLegacyPerformanceScore(maxi, b.id));
     const count = sorted.length;
     const ids = sorted.map((item) => item.id);
     const score = (id) => allStarsLegacyJudgingScore(maxi, id);
@@ -15722,8 +15833,16 @@
     return key ? placements[key] : "SAFE";
   }
 
-  function goldenBeaverAdjustedScore(maxi, id) {
-    return judgingFinalScoreForQueen(maxi, id);
+  function goldenBeaverAdjustedScore(maxi, queenId) {
+    const key = normalizeContestantId(queenId);
+    const runway = (maxi?.runwayResults || []).find(
+      (item) => normalizeContestantId(item.id) === key
+    );
+    if (Number.isFinite(Number(runway?.adjustedScore))) return Number(runway.adjustedScore);
+    const performance = (maxi?.performances || []).find(
+      (item) => normalizeContestantId(item.id) === key
+    );
+    return Number.isFinite(Number(performance?.score)) ? Number(performance.score) : 999;
   }
 
   function goldenBeaverWinnerIds(episode, participants) {
@@ -15768,7 +15887,25 @@
   }
 
   function woodenBeaverAdjustedScore(maxi, id) {
-    return judgingFinalScoreForQueen(maxi, id);
+    const key = normalizeContestantId(id);
+    const individual = Number(maxi?.teamIndividualAdjustedScores?.[id]);
+    if (Number.isFinite(individual)) return individual;
+
+    const matchingIndividualKey = Object.keys(maxi?.teamIndividualAdjustedScores || {}).find(
+      (candidate) => normalizeContestantId(candidate) === key
+    );
+    const matchingIndividual = Number(maxi?.teamIndividualAdjustedScores?.[matchingIndividualKey]);
+    if (Number.isFinite(matchingIndividual)) return matchingIndividual;
+
+    const runway = (maxi?.runwayResults || []).find(
+      (result) => normalizeContestantId(result?.id) === key
+    );
+    if (Number.isFinite(Number(runway?.adjustedScore))) return Number(runway.adjustedScore);
+
+    const performance = (maxi?.performances || []).find(
+      (result) => normalizeContestantId(result?.id) === key
+    );
+    return Number.isFinite(Number(performance?.score)) ? Number(performance.score) : 999;
   }
 
   function applyWoodenBeaverJudging(episode, participants) {
@@ -15883,7 +16020,9 @@
       const eventModifier = event?.queenId === queen.id ? Number(event.modifier) || 0 : 0;
       const neutralScore = baseScore + eventModifier;
       const history = historyModifiersForLipSync(queen.id, priorEpisodes);
-      const finalScore = competitiveLipSyncScore(neutralScore, history.net, disableLipSyncRiggory);
+      const finalScore = disableLipSyncRiggory
+        ? neutralScore
+        : neutralScore + history.favoritism - history.unfavoritism;
       const bracket = lipSyncBracket(neutralScore);
       const highlight = chooseLipSyncHighlight(song, queen, neutralScore);
       return {
@@ -15969,7 +16108,7 @@
   }
 
   function goldenDamAdjustedScore(maxi, id) {
-    return judgingFinalScoreForQueen(maxi, id);
+    return woodenBeaverAdjustedScore(maxi, id);
   }
 
   function applyGoldenDamJudging(episode, participants, voteDecision = null, placementDecision = null) {
@@ -16004,7 +16143,6 @@
     if (bottomIds.length < 3) return null;
     const bottomKeys = new Set(bottomIds.map((id) => normalizeContestantId(id)));
     const winnerKey = normalizeContestantId(winner.id);
-    const highKeys = new Set(ordered.filter(q => !bottomKeys.has(normalizeContestantId(q.id)) && normalizeContestantId(q.id) !== winnerKey).slice(0, Math.max(0, judgedPoolSizes(participants.length).top - 1)).map(q => normalizeContestantId(q.id)));
 
     participants.forEach((contestant) => {
       const key = normalizeContestantId(contestant.id);
@@ -16013,7 +16151,8 @@
       else if (key === winnerKey) maxi.placements[contestant.id] = "WIN";
       else if (protectedKeys.has(key) && (/^BTM/.test(current) || current === "LOW")) maxi.placements[contestant.id] = "LOW";
       else if (manualAssignments) maxi.placements[contestant.id] = /^BTM/.test(current) ? "LOW" : current;
-      else maxi.placements[contestant.id] = highKeys.has(key) ? "HIGH" : "SAFE";
+      else if (current === "WIN") maxi.placements[contestant.id] = "HIGH";
+      else if (current === "LOW" || /^BTM\d*$/.test(current)) maxi.placements[contestant.id] = "SAFE";
     });
 
     maxi.wholeTeamWins = false;
@@ -16021,17 +16160,6 @@
     maxi.teamDoubleWinIds = [];
     maxi.goldenDamSoleWinnerId = winner.id;
     maxi.regularBottom3NoSafe = true;
-    if (!manualAssignments) {
-      maxi.judgedAsTeams = false;
-      maxi.judgedAsPairs = false;
-      maxi.regularTemporaryTeamJudging = false;
-      maxi.pairJudgingMode = maxi.rivalPairs ? "rivals" : "individual";
-      if (maxi.rivalPairs) {
-        maxi.rivalTopIds = participants.filter(q => ["WIN", "HIGH"].includes(maxi.placements[q.id])).map(q => q.id);
-        const topKeys = new Set(maxi.rivalTopIds.map(normalizeContestantId));
-        maxi.rivalBottomIds = participants.map(q => q.id).filter(id => !topKeys.has(normalizeContestantId(id)));
-      }
-    }
 
     const voters = participants.filter((contestant) => !bottomKeys.has(normalizeContestantId(contestant.id)));
     const totalsMap = new Map(bottomIds.map((id) => [normalizeContestantId(id), 0]));
@@ -16071,7 +16199,6 @@
     const lipSyncIds = bottomIds.filter((id) => normalizeContestantId(id) !== savedKey);
     maxi.placements[savedId] = "LOW";
     lipSyncIds.forEach((id) => { maxi.placements[id] = `BTM${lipSyncIds.length}`; });
-    maxi.topPoolIds = participants.filter(q => ["WIN", "HIGH", "HIGH TEAM"].includes(maxi.placements[q.id])).map(q => q.id);
     maxi.bottomPoolIds = [...lipSyncIds];
     maxi.judgedIds = participants.map((contestant) => contestant.id).filter((id) => String(maxi.placements[id] || "SAFE") !== "SAFE");
     maxi.safeIds = participants.map((contestant) => contestant.id).filter((id) => String(maxi.placements[id] || "SAFE") === "SAFE");
@@ -16108,22 +16235,6 @@
         .map((contestant) => contestant.id);
       if (manualWinners.length) winnerIds = manualWinners;
       if (manualBottoms.length >= 3) bottomIds = manualBottoms;
-    }
-    if (!manualAssignments && !episode.slayOff) {
-      const protectedKeys = new Set(directorProtectedContestantIds(episode).map(normalizeContestantId));
-      const ranked = participants.map(q => q.id).sort((a, b) => judgingFinalScoreForQueen(maxi, a) - judgingFinalScoreForQueen(maxi, b));
-      winnerIds = ranked.slice(0, 1);
-      const winnerKeys = new Set(winnerIds.map(normalizeContestantId));
-      bottomIds = ranked.filter(id => !protectedKeys.has(normalizeContestantId(id)) && !winnerKeys.has(normalizeContestantId(id))).slice(-3);
-      if (bottomIds.length === 3 && winnerIds.length) {
-        const bottomKeys = new Set(bottomIds.map(normalizeContestantId));
-        const highKeys = new Set(ranked.filter(id => !winnerKeys.has(normalizeContestantId(id)) && !bottomKeys.has(normalizeContestantId(id))).slice(0, Math.max(0, judgedPoolSizes(participants.length).top - 1)).map(normalizeContestantId));
-        participants.forEach(q => {
-          const key = normalizeContestantId(q.id);
-          maxi.placements[q.id] = winnerKeys.has(key) ? "WIN" : bottomKeys.has(key) ? "BTM3" : highKeys.has(key) ? "HIGH" : "SAFE";
-        });
-        maxi.topPoolIds = ranked.filter(id => winnerKeys.has(normalizeContestantId(id)) || highKeys.has(normalizeContestantId(id)));
-      }
     }
     if (!winnerIds.length || bottomIds.length < 3) return null;
 
@@ -16188,8 +16299,6 @@
         : (slayOffGoldenBeaver ? "BTM3" : "BTM2");
     });
     maxi.bottomPoolIds = [...remainingBottomIds];
-    maxi.judgedIds = participants.filter(q => String(maxi.placements[q.id] || "SAFE") !== "SAFE").map(q => q.id);
-    maxi.safeIds = participants.filter(q => String(maxi.placements[q.id] || "SAFE") === "SAFE").map(q => q.id);
     maxi.regularBottom3NoSafe = false;
 
     const event = {
@@ -17064,7 +17173,9 @@
         (episode?.maxiChallenge?.thailand?.maxiWinnerIds || []).some(
           (id) => normalizeContestantId(id) === normalizeContestantId(queen.id)
         ) ? 4 : 0;
-      const finalScore = competitiveLipSyncScore(neutralScore, history.net + thailandCurrentMaxiBonus, disableLipSyncRiggory);
+      const finalScore = disableLipSyncRiggory
+        ? neutralScore
+        : neutralScore + history.favoritism + thailandCurrentMaxiBonus - history.unfavoritism;
       const bracket = lipSyncBracket(neutralScore);
       const highlight = chooseLipSyncHighlight(song, queen, neutralScore);
 
@@ -17246,14 +17357,14 @@
       );
     }
 
-    const noDouble = noDoubleLipSyncOutcomesEnabled();
+    const noDouble = noDoubleLipSyncOutcomesEnabled() || episode.premiereMode === "season15";
     let resultType = "normal";
     let winnerIds = [];
     let eliminatedIds = [];
     let fakeout = false;
 
     if (performances.length === 2) {
-      const bothGreat = competitiveDoubleSaveEligible(performances);
+      const bothGreat = performances.every((item) => item.neutralScore > 7);
       const bothFlopped = performances.every((item) => item.neutralScore < 2);
 
       if (forcedOutcome === "double-sashay") {
@@ -17280,7 +17391,7 @@
         bothGreat &&
         !seasonFlags.doubleShantayUsed &&
         !noDouble &&
-        randomIntInclusive(0, 100) <= 25
+        randomIntInclusive(0, 100) <= 50
       ) {
         resultType = "double-shantay";
         winnerIds = performances.map((item) => item.id);
@@ -17885,7 +17996,7 @@
       const finaleScore =
         scoreById.get(normalizeContestantId(queen.id)) || 0;
 
-      const crownScore = competitiveLipSyncScore(roll, finaleScore);
+      const crownScore = roll + finaleScore;
       const bracket = lipSyncBracket(roll);
       const highlight = chooseLipSyncHighlight(song, queen, roll);
 
@@ -18003,8 +18114,6 @@
       const queen = resolveContestantById(id, participants) || queenFromId(id);
       if (!queen) return null;
       const row = generateLFTFLipSyncPerformance(queen, song, event);
-      const reputation = (finale.finalists || []).find(item => normalizeContestantId(item.id) === normalizeContestantId(id));
-      row.finalScore = competitiveLipSyncScore(row.neutralScore, reputation?.originalFinaleScore ?? reputation?.finaleScore);
       return row;
     }).filter(Boolean);
     const best = [...sync.performances].sort((a,b) => b.finalScore - a.finalScore)[0];
@@ -18402,15 +18511,24 @@
       generateLFTFLipSyncPerformance(queen, song, event)
     );
 
-    const scoreById = new Map(finalists.map(row => [normalizeContestantId(row.id), Number(row.finaleScore || 0)]));
-    performances.forEach(row => {
-      row.finalScore = competitiveLipSyncScore(row.neutralScore, scoreById.get(normalizeContestantId(row.id)));
-    });
-    const rankedTop2 = [...performances].sort((a,b) => b.finalScore - a.finalScore);
-    let winnerIds = rankedTop2[0] ? [rankedTop2[0].id] : [];
+    const scoreById = new Map(finalists.map((item) => [
+      normalizeContestantId(item.id),
+      Number(item.finaleScore || 0),
+    ]));
+    const rankedTop2 = [...top2Ids].sort((a, b) =>
+      Number(scoreById.get(normalizeContestantId(b)) || 0) -
+      Number(scoreById.get(normalizeContestantId(a)) || 0)
+    );
+
+    let winnerIds = rankedTop2[0] ? [rankedTop2[0]] : [];
     let doubleCrowning = false;
-    if (competitiveDoubleSaveEligible(rankedTop2) && !noDoubleLipSyncOutcomesEnabled() && rankedTop2[0].finalScore === rankedTop2[1].finalScore && randomIntInclusive(0,100) >= 50) {
-      winnerIds = rankedTop2.map(row => row.id);
+    if (
+      !noDoubleLipSyncOutcomesEnabled() && rankedTop2.length >= 2 &&
+      Number(scoreById.get(normalizeContestantId(rankedTop2[0])) || 0) ===
+        Number(scoreById.get(normalizeContestantId(rankedTop2[1])) || 0) &&
+      randomIntInclusive(0, 100) >= 50
+    ) {
+      winnerIds = [rankedTop2[0], rankedTop2[1]];
       doubleCrowning = true;
     }
 
@@ -18623,18 +18741,12 @@
     const performances = finalContestants.map((queen) => generateLFTFLipSyncPerformance(queen, song, event));
 
     const advancingKeys = new Set(advancingIds.map((id) => normalizeContestantId(id)));
-    const rankedAdvancing = performances.filter(item => advancingKeys.has(normalizeContestantId(item.id))).map(item => {
-      const reputation = ranked.find(row => normalizeContestantId(row.id) === normalizeContestantId(item.id));
-      const score = competitiveLipSyncScore(item.neutralScore, reputation?.originalFinaleScore);
-      item.finalScore = score;
-      return { ...item, finaleScore: score };
-    }).sort((a, b) => b.finaleScore - a.finaleScore);
+    const rankedAdvancing = ranked.filter((item) => advancingKeys.has(normalizeContestantId(item.id)));
     let winnerIds = rankedAdvancing[0] ? [rankedAdvancing[0].id] : [];
     let doubleCrowning = false;
     if (
-      rankedAdvancing.length >= 2 &&
+      !noDoubleLipSyncOutcomesEnabled() && rankedAdvancing.length >= 2 &&
       rankedAdvancing[0].finaleScore === rankedAdvancing[1].finaleScore &&
-      competitiveDoubleSaveEligible(rankedAdvancing.slice(0,2)) && !noDoubleLipSyncOutcomesEnabled() &&
       randomIntInclusive(0, 100) >= 50
     ) {
       winnerIds = [rankedAdvancing[0].id, rankedAdvancing[1].id];
@@ -18697,7 +18809,7 @@
       const event = rollLipSyncEvent(performers);
       const performances = performers.map((contestant) => generateNeutralLipSyncPerformance(contestant, song, event));
       const ordered = [...performances].sort((a, b) => b.finalScore - a.finalScore);
-      const exactTie = !noDoubleLipSyncOutcomesEnabled() && competitiveDoubleSaveEligible(ordered) && ordered[0].finalScore === ordered[1].finalScore;
+      const exactTie = !noDoubleLipSyncOutcomesEnabled() && ordered.length === 2 && ordered[0].finalScore === ordered[1].finalScore && ordered[0].finalScore > 6;
       const winnerIds = exactTie ? ordered.map((item) => item.id) : (ordered[0] ? [ordered[0].id] : []);
       const loserIds = exactTie ? [] : ordered.slice(1).map((item) => item.id);
       return {
@@ -18730,22 +18842,25 @@
     }));
     const scoredFinalPerformances = finalPerformances.map((performance) => {
       const reputation = reputationById.get(normalizeContestantId(performance.id)) || { favoritism: 0, unfavoritism: 0, net: 0 };
-      const finaleScore = competitiveLipSyncScore(performance.neutralScore, reputation.net);
+      const finaleScore = Number(reputation.net || 0) + Number(performance.finalScore || 0) / 2;
       return {
         ...performance,
         favoritism: Number(reputation.favoritism || 0),
         unfavoritism: Number(reputation.unfavoritism || 0),
         finaleScore,
-        finalScore: finaleScore,
       };
     });
     const rankedFinal = [...scoredFinalPerformances].sort((a, b) => b.finaleScore - a.finaleScore);
 
     let winnerIds = rankedFinal[0] ? [rankedFinal[0].id] : [];
     let doubleCrowning = false;
-    if (rankedFinal.length === 2 && rankedFinal[0].finaleScore === rankedFinal[1].finaleScore && competitiveDoubleSaveEligible(rankedFinal) && !noDoubleLipSyncOutcomesEnabled() && randomIntInclusive(0, 1) === 1) {
+    if (!noDoubleLipSyncOutcomesEnabled() && rankedFinal.length === 2 && rankedFinal[0].finaleScore === rankedFinal[1].finaleScore && randomIntInclusive(0, 1) === 1) {
       winnerIds = rankedFinal.map((item) => item.id);
       doubleCrowning = true;
+    } else if (rankedFinal.length > 1 && randomIntInclusive(0, 100) >= 95) {
+      const upsetPool = rankedFinal.slice(1);
+      const upset = pickRandom(upsetPool);
+      if (upset) winnerIds = [upset.id];
     }
     const winnerKeys = new Set(winnerIds.map((id) => normalizeContestantId(id)));
     const runnerUpIds = finalIds.filter((id) => !winnerKeys.has(normalizeContestantId(id)));
@@ -19490,16 +19605,9 @@
     );
   }
 
-  function rateAQueenPerformanceScore(maxi, id) {
-    const row = (maxi?.performances || []).find(item => normalizeContestantId(item.id) === normalizeContestantId(id));
-    return row && Number.isFinite(Number(row.score)) ? Number(row.score) : judgingFinalScoreForQueen(maxi, id);
-  }
+  
 
-  function rateAQueenBallotScore(maxi, voterId, contestantId) {
-    const relationship = Math.max(-10, Math.min(10, Number(getRelationshipScore(voterId, contestantId)) || 0));
-
-    return rateAQueenPerformanceScore(maxi, contestantId) - relationship * 0.15 + randomIntInclusive(-100, 100) / 100;
-  }
+  
 
   function generateRateAQueenData(episode, participants, rankers = participants) {
     const maxi = episode.maxiChallenge;
@@ -19513,7 +19621,13 @@
 
       const ordered = others
         .map((queen) => {
-          return { id: queen.id, rankingScore: rateAQueenBallotScore(maxi, voter.id, queen.id) };
+          const challengeScore = scoreForPremiereId(maxi, queen.id);
+          const relationship = getRelationshipScore(voter.id, queen.id) || 0;
+          const noise = randomIntInclusive(-4, 4);
+          return {
+            id: queen.id,
+            rankingScore: challengeScore - relationship * 0.55 + noise,
+          };
         })
         .sort((a, b) => a.rankingScore - b.rankingScore)
         .map((item) => item.id);
@@ -19534,7 +19648,7 @@
       return { id: queen.id, average };
     }).sort((a, b) =>
       a.average - b.average ||
-      rateAQueenPerformanceScore(maxi, a.id) - rateAQueenPerformanceScore(maxi, b.id)
+      scoreForPremiereId(maxi, a.id) - scoreForPremiereId(maxi, b.id)
     );
 
     return {
@@ -19553,7 +19667,13 @@
     rankers.forEach((voter) => {
       const ordered = performers
         .map((queen) => {
-          return { id: queen.id, rankingScore: rateAQueenBallotScore(maxi, voter.id, queen.id) };
+          const challengeScore = scoreForPremiereId(maxi, queen.id);
+          const relationship = getRelationshipScore(voter.id, queen.id) || 0;
+          const noise = randomIntInclusive(-4, 4);
+          return {
+            id: queen.id,
+            rankingScore: challengeScore - relationship * 0.55 + noise,
+          };
         })
         .sort((a, b) => a.rankingScore - b.rankingScore)
         .map((item) => item.id);
@@ -19574,7 +19694,7 @@
       return { id: queen.id, average };
     }).sort((a, b) =>
       a.average - b.average ||
-      rateAQueenPerformanceScore(maxi, a.id) - rateAQueenPerformanceScore(maxi, b.id)
+      scoreForPremiereId(maxi, a.id) - scoreForPremiereId(maxi, b.id)
     );
 
     return {
@@ -19638,6 +19758,10 @@
     const sorted = premiereSortedIds(maxi, participants);
     const placements = Object.fromEntries(participants.map((queen) => [queen.id, "SAFE"]));
 
+    if (mode === "global-all-stars") {
+      const top2 = sorted.slice(0,2); sorted.forEach(id => { placements[id] = top2.includes(id) ? "TOP2" : "HIGH"; });
+      setPremierePlacements(maxi, participants, placements, sorted, []); episode.premiereTop2Ids = top2; return;
+    }
     if (mode === "roses-thorns") {
       const entranceScores = Object.fromEntries(participants.map(q => [q.id, performanceRoll(12,35) - Number(q.skills?.runway || 0)]));
       const scores = { entrances: entranceScores, maxiChallenge: Object.fromEntries(maxi.performances.map(row => [row.id,row.score])), runway: Object.fromEntries(maxi.runwayResults.map(row => [row.id,row.rawScore])) };
@@ -19816,7 +19940,7 @@
     }
 
     if (mode === "slayers") {
-      const topIds = slayersCompetitiveTopIds(maxi, participants).slice(0, Math.max(2, Math.ceil(participants.length / 2)));
+      const topIds = sorted.slice(0, Math.max(2, Math.ceil(participants.length / 2)));
       const top2 = topIds.slice(0, 2);
       top2.forEach((id) => { placements[id] = "TOP2"; });
       topIds.slice(2).forEach((id) => { placements[id] = "HIGH"; });
@@ -19865,7 +19989,7 @@
       const eventModifier = event?.queenId === queen.id ? Number(event.modifier) || 0 : 0;
       const neutralScore = baseScore + eventModifier;
       const history = historyModifiersForLipSync(queen.id, priorEpisodes);
-      const finalScore = competitiveLipSyncScore(neutralScore, history.net, neutralOnly);
+      const finalScore = (neutralOnly || lipSyncRiggoryDisabled()) ? neutralScore : neutralScore + history.favoritism - history.unfavoritism;
       const bracket = lipSyncBracket(neutralScore);
       const highlight = chooseLipSyncHighlight(song, queen, neutralScore);
       return {
@@ -20234,7 +20358,9 @@
         unfavoritism: history.unfavoritism,
         reputationScore: history.net,
         historyEpisodes: history.episodesCounted,
-        finalScore: competitiveLipSyncScore(neutral.neutralScore, history.net, disableLipSyncRiggory),
+        finalScore: disableLipSyncRiggory
+          ? neutral.neutralScore
+          : neutral.neutralScore + history.favoritism - history.unfavoritism,
       };
     });
     const ordered = [...performances].sort((a, b) => b.finalScore - a.finalScore);
@@ -21161,8 +21287,10 @@
       2: "LOST 2ND ROUND",
       3: "LOST 3RD ROUND",
       4: "LOST 4TH ROUND",
+      5: "LOST 5TH ROUND",
+      6: "LOST 6TH ROUND",
     };
-    return labels[Math.max(1, Math.min(4, Number(roundNumber) || 1))] || "LOST 1ST ROUND";
+    return labels[Math.max(1, Math.min(6, Number(roundNumber) || 1))] || "LOST 1ST ROUND";
   }
 
   function generateReunionSmackdownPerformance(queen, song) {
@@ -23505,7 +23633,7 @@
     const eventModifier = event?.queenId === queen.id ? Number(event.modifier) || 0 : 0;
     const neutralScore = baseScore + eventModifier;
     const history = historyModifiersForLipSync(queen.id, priorEpisodes);
-    const finalScore = competitiveLipSyncScore(neutralScore, history.net);
+    const finalScore = lipSyncRiggoryDisabled() ? neutralScore : neutralScore + history.favoritism - history.unfavoritism;
     const bracket = lipSyncBracket(neutralScore);
     const highlight = chooseLipSyncHighlight(song, queen, neutralScore);
     return {
@@ -23641,6 +23769,7 @@
   }
 
   function premiereDescriptorForFormat(format, groupNumber = 1) {
+    if (format === "global-all-stars") return {mode:format, forcedCategory:"girl_group", forceSolo:true};
     if (format === "season6") return { mode: "normal", forcedCategory: "design", forceSolo: true };
     if (format === "season12") return { mode: "season12", forcedCategory: "girl_group", forceSolo: true };
     if (format === "season14") return { mode: "normal", forcedCategory: "talent_show", forceSolo: true };
@@ -23662,7 +23791,19 @@
     const format = state.seasonSetup.premiereFormat || "regular";
     const allIds = cast.map((queen) => queen.id);
 
+    if (format === "season15") {
+      let first = allIds.filter(id=>state.premiereSetup.group1Ids.includes(id));
+      let second = allIds.filter(id=>state.premiereSetup.group2Ids.includes(id));
+      if (first.length+second.length!==allIds.length || !first.length || !second.length) { const ids=shuffled(allIds);first=ids.slice(0,Math.ceil(ids.length/2));second=ids.slice(first.length);state.premiereSetup.group1Ids=first;state.premiereSetup.group2Ids=second; }
+      return [{mode:"season15",castIds:allIds,groupNumber:1,intro:true,entrances:true,forceSolo:true,splitOpening:[first,second]}];
+    }
     if (SPLIT_PREMIERE_FORMATS.has(format)) {
+      if (format === "global-all-stars" && !premiereSetupIsValid()) {
+        const ids = shuffled(allIds), half = Math.ceil(ids.length / 2);
+        state.premiereSetup.group1Ids = ids.slice(0, half);
+        state.premiereSetup.group2Ids = ids.slice(half);
+        state.premiereSetup.completed = true;
+      }
       const group1Keys = new Set(
         state.premiereSetup.group1Ids.map((id) => normalizeContestantId(id))
       );
@@ -23904,7 +24045,15 @@
   }
 
   function immunityAdjustedScoreMap(maxi) {
-    return new Map((maxi?.performances || []).map(row => [normalizeContestantId(row.id), judgingFinalScoreForQueen(maxi, row.id)]));
+    const adjusted = new Map();
+    (maxi?.runwayResults || []).forEach((result) => {
+      adjusted.set(normalizeContestantId(result.id), Number(result.adjustedScore));
+    });
+    (maxi?.performances || []).forEach((performance) => {
+      const key = normalizeContestantId(performance.id);
+      if (!adjusted.has(key)) adjusted.set(key, Number(performance.score) || 0);
+    });
+    return adjusted;
   }
 
   function immunityPerformancePosition(maxi, queenId) {
@@ -24394,9 +24543,11 @@
       const neutralScore = baseScore + eventModifier;
       const team = bottomTeams.find((item) => item.memberIds.some((id) => normalizeContestantId(id) === normalizeContestantId(queen.id)));
       const rep = team ? teamReputation(team, priorEpisodes) : competitiveReputationForQueen(queen.id, priorEpisodes);
-      const finalScore = competitiveLipSyncScore(neutralScore, Number(rep.favoritism || 0) - Number(rep.unfavoritism || 0));
-      const bracket = lipSyncBracket(neutralScore);
-      const highlight = chooseLipSyncHighlight(song, queen, neutralScore);
+      const finalScore = lipSyncRiggoryDisabled()
+        ? neutralScore
+        : neutralScore + Number(rep.favoritism || 0) - Number(rep.unfavoritism || 0);
+      const bracket = lipSyncBracket(baseScore);
+      const highlight = chooseLipSyncHighlight(song, queen, baseScore);
       return {
         id: queen.id,
         lipsyncStat: stat,
@@ -24483,12 +24634,12 @@
     const lipPerformances = finalContestants.map((queen) => {
       const neutral = generateNeutralLipSyncPerformance(queen, song, event);
       const rep = competitiveReputationForQueen(queen.id, priorEpisodes);
-      return { ...neutral, favoritism: rep.favoritism, unfavoritism: rep.unfavoritism, finaleScore: competitiveLipSyncScore(neutral.neutralScore, rep.net), finalScore: competitiveLipSyncScore(neutral.neutralScore, rep.net) };
+      return { ...neutral, favoritism: rep.favoritism, unfavoritism: rep.unfavoritism, finaleScore: Number(rep.net || 0) + Number(neutral.finalScore || 0) / 2 };
     });
     const ranked = [...lipPerformances].sort((a, b) => b.finaleScore - a.finaleScore);
     let winnerIds = ranked[0] ? [ranked[0].id] : [];
     let doubleCrowning = false;
-    if (ranked.length === 2 && ranked[0].finaleScore === ranked[1].finaleScore && competitiveDoubleSaveEligible(ranked) && !noDoubleLipSyncOutcomesEnabled() && randomIntInclusive(0, 1) === 1) {
+    if (!noDoubleLipSyncOutcomesEnabled() && ranked.length === 2 && ranked[0].finaleScore === ranked[1].finaleScore && randomIntInclusive(0, 1) === 1) {
       winnerIds = ranked.map((item) => item.id);
       doubleCrowning = true;
     }
@@ -24549,7 +24700,9 @@
       const eventModifier = event?.queenId === queen.id ? Number(event.modifier) || 0 : 0;
       const neutralScore = baseScore + eventModifier;
       const rep = competitiveReputationForQueen(queen.id, priorEpisodes);
-      const finalScore = competitiveLipSyncScore(neutralScore, Number(rep.favoritism || 0) - Number(rep.unfavoritism || 0));
+      const finalScore = lipSyncRiggoryDisabled()
+        ? neutralScore
+        : neutralScore + Number(rep.favoritism || 0) - Number(rep.unfavoritism || 0);
       const bracket = lipSyncBracket(baseScore);
       const highlight = chooseLipSyncHighlight(song, queen, baseScore);
       return {
@@ -24634,7 +24787,7 @@
       const lipsyncStat = Number(queen.skills?.lipsync) || 0;
       const roll = statBasedPerformanceRoll(lipsyncStat);
       const finaleScore = scoreById.get(normalizeContestantId(id)) || 0;
-      const finalScore = competitiveLipSyncScore(roll, finaleScore);
+      const finalScore = roll + finaleScore;
       const bracket = lipSyncBracket(roll);
       const highlight = chooseLipSyncHighlight(song, queen, roll);
       return {
@@ -25388,8 +25541,7 @@
             const reputation = competitiveReputationForQueen(performance.id, priorEpisodes || []);
             return {
               ...performance,
-              finaleScore: competitiveLipSyncScore(performance.neutralScore, reputation.net),
-              finalScore: competitiveLipSyncScore(performance.neutralScore, reputation.net),
+              finaleScore: Number(reputation.net || 0) + Number(performance.finalScore || 0) / 2,
             };
           }).sort((a, b) => b.finaleScore - a.finaleScore);
         }
@@ -32418,7 +32570,7 @@
       if (chocolateSelection) episode.chocolateSelection = chocolateSelection;
 
       const preChallengeExit = (
-        isAwardPremiere(episode) || episode.allWinners ||
+        isAwardPremiere(episode) || ["global-all-stars","season15"].includes(episode.premiereMode) || episode.allWinners ||
         episode.allStars9 ||
         episode.readingIFEvent?.activated ||
         episode.conjoinedTwinsEvent?.activated ||
@@ -32488,7 +32640,7 @@
         totalEpisodes: plannedEpisodes,
         forcedCategory: thailandForcedCategory,
         forceSolo: Boolean(descriptor.forceSolo || (episode.thailandFormat && episode.number === 1) ||
-          scheduledAllBottomLalaparuzaDue(episode, participants, seasonFlags, isOpeningPremiere)),
+          scheduledAllBottomLalaparuzaDue(episode, participants, seasonFlags, isOpeningPremiere) || (state.seasonSetup.productionControls?.has("force-floppers") && !seasonFlags.floppersUsed && !isOpeningPremiere && participants.length>=8)),
       });
 
       const rupaulMaxiChoice = rupaulPlayerDecision(rupaulOverrides, episode.number, "maxiChallenge");
@@ -32530,8 +32682,14 @@
       if (Array.isArray(rupaulMiniWinners) && rupaulMiniWinners.length) {
         applyRuPaulMiniWinnerChoice(episode.miniChallenge, rupaulMiniWinners, participants);
       }
+      if (descriptor.splitOpening) {
+        episode.splitOpening = descriptor.splitOpening.map(ids=>{const group=participants.filter(q=>ids.includes(q.id));return {ids:[...ids],entrances:buildEpisodeEntrances(group),entranceIndex:0,entrancesSettled:false,miniChallenge:generateMiniChallengeForEpisode({...episode,estimatedRemaining:group.length},group,state.castSize,null)};});
+        episode.miniChallenge = {...episode.splitOpening[0].miniChallenge,winnerIds:[...episode.splitOpening.flatMap(g=>g.miniChallenge.winnerIds||[])]};
+        episode.displayNumber = "1/2";
+      }
       if (episode.premiereMode === "leg-up") episode.miniChallenge = { occurs: false, winnerIds: [], advantageLevel: 0 };
       finalizeMaxiTeamDraft(episode, participants);
+      if(state.seasonSetup.semiGodMode&&!episode.teamFormat&&!episode.maxiChallenge?.rivalPairs&&rupaulCollaborativeJudgingKind(episode.maxiChallenge))applyRuPaulJudgingUnitChoice(episode,"individual");
       const rupaulJudgingUnitChoice = rupaulPlayerDecision(rupaulOverrides, episode.number, "judgingUnit");
       if (rupaulJudgingUnitChoice) applyRuPaulJudgingUnitChoice(episode, rupaulJudgingUnitChoice);
       assignRunwayTheme(episode, presentParticipants.length, usedRunwayThemes);
@@ -32573,10 +32731,15 @@
       }
       let automaticSpecialEvent = null;
       const rupaulJudgingChoice = rupaulPlayerDecision(rupaulOverrides, episode.number, "judgingType");
-      if (rupaulJudgingChoice && rupaulJudgingChoice !== "regular" && !episode.maxiChallenge?.rivalPairs &&
+      if (!isOpeningPremiere && !episode.forcedProductionControl && state.seasonSetup.productionControls?.has("force-floppers") && !seasonFlags.floppersUsed && participants.length>=8 && automaticSpecialJudgingEligible(episode,participants,seasonFlags,false) && !scheduledAllBottomLalaparuzaDue(episode,participants,seasonFlags,false)) {
+        episode.forcedProductionControl="force-floppers";
+        const ranked=[...episode.maxiChallenge.performances].sort((a,b)=>a.score-b.score);
+        ranked.forEach((row,i)=>{const min=i===0?17:i<Math.ceil(ranked.length/3)?20:26;const delta=Math.max(0,min-row.score);row.score+=delta;row.baseRoll+=delta;const maxi=episode.maxiChallenge,runway=maxi.runwayResults?.find(r=>r.id===row.id);if(runway)runway.adjustedScore+=delta;if(maxi.judgingScoreById&&Number.isFinite(maxi.judgingScoreById[row.id]))maxi.judgingScoreById[row.id]+=delta;row.bracket=performanceBracket(row.score);row.commentBracket=row.bracket;});
+        automaticSpecialEvent={kind:"floppers",counts:specialJudgingPerformanceCounts(episode),forced:true};
+      } else if (rupaulJudgingChoice && rupaulJudgingChoice !== "regular" && !episode.maxiChallenge?.rivalPairs &&
           (rupaulJudgingChoice !== "lalaparuza" || allBottomLalaparuzaEligible(episode, participants, seasonFlags, isOpeningPremiere))) {
         automaticSpecialEvent = { kind: rupaulJudgingChoice, counts: specialJudgingPerformanceCounts(episode), manual: true };
-      } else if (!rupaulJudgingChoice && scheduledAllBottomLalaparuzaDue(episode, participants, seasonFlags, isOpeningPremiere)) {
+      } else if (scheduledAllBottomLalaparuzaDue(episode, participants, seasonFlags, isOpeningPremiere)) {
         automaticSpecialEvent = { kind: "lalaparuza", counts: specialJudgingPerformanceCounts(episode), scheduled: true };
       } else if (!rupaulJudgingChoice && !episode.maxiChallenge?.rivalPairs && !episode.conjoinedTwinsEvent?.activated && !episode.allWinners && !episode.allStars9 && episode.forcedProductionControl === "force-slayers") {
         const counts = { SLAY: 0, GREAT: 0, GOOD: 0, BAD: 0, FLOP: 0 };
@@ -32956,6 +33119,7 @@
         });
       } else {
         if (episode.premiereMode === "par") episode.forcedLipSyncOutcome = "double-shantay";
+        if (episode.premiereMode === "season15") episode.forcedLipSyncOutcome = "normal";
         episode.lipSync = generateLipSyncForEpisode({
           episode,
           participants,
@@ -33121,6 +33285,7 @@
       if ((!isOpeningPremiere || descriptor.status) && descriptor.returnRevealIds?.length) sections.push("Status");
       if (episode.miniChallenge.occurs || episode.preChallengeExit) sections.push("Mini-Challenge");
       if (episode.allStars9 && episode.doubleDiamond) sections.push("Double Diamond");
+      if (episode.splitOpening) { const at=sections.indexOf("Mini-Challenge"); if(at>=0) sections.splice(at+1,0,"Entrances 2","Mini-Challenge 2"); }
       sections.push("Maxi-Challenge");
       if (episode.thailandFormat && episode.maxiChallenge?.separateRunway) {
         sections.push("Maxi Challenge Winner", "Runway Challenge");
@@ -33680,6 +33845,7 @@
       return selected.kind;
     };
 
+    const phase7SmackdownTarget=Number(state.seasonSetup.smackdownTop)||(!state.seasonSetup.specialChallenges.has("lalaparuza-smackdown")?8:randomIntInclusive(Math.max(5,competitiveFinalistTarget+1),Math.max(Math.max(5,competitiveFinalistTarget+1),state.castSize-1)));
     let standaloneLaLaPaRUZaPending = Boolean(
       state.seasonSetup?.specialChallenges?.has?.("lalaparuza-smackdown")
     );
@@ -33713,7 +33879,7 @@
     const [midSeasonRateAQueenMin, midSeasonRateAQueenMaxRaw] = midSeasonRateAQueenWindow(state.castSize);
     const midSeasonRateAQueenMax = Math.min(midSeasonRateAQueenMaxRaw, state.castSize - 2);
     const midSeasonRateAQueenTarget = midSeasonRateAQueenEnabled
-      ? (confirmedMidSeasonOpening?.midSeasonRateAQueen?.targetCastSize ||
+      ? (confirmedMidSeasonOpening?.midSeasonRateAQueen?.targetCastSize || Number(state.seasonSetup.midseasonRateTop) ||
           randomIntInclusive(Math.min(midSeasonRateAQueenMin, midSeasonRateAQueenMax), midSeasonRateAQueenMax))
       : 0;
 
@@ -33745,7 +33911,7 @@
         earliest = 4;
         latest = 7;
       }
-      if (["season6", "season12", "season14", "rateaqueen17"].includes(premiereFormat)) {
+      if (["global-all-stars", "season6", "season12", "season14", "rateaqueen17"].includes(premiereFormat)) {
         earliest = Math.max(earliest, 4);
       }
       if (premiereFormat === "porkchop") earliest = Math.max(earliest, 5);
@@ -34305,9 +34471,9 @@
       }
 
       if (
-        standaloneLaLaPaRUZaPending &&
-        episodeNumber >= 3 &&
-        activeCast.length === 8
+        standaloneLaLaPaRUZaPending && !seasonFlags.lalaparuzaUsed &&
+        episodeNumber >= 2 &&
+        activeCast.length <= phase7SmackdownTarget && activeCast.length > competitiveFinalistTarget
       ) {
         const chocolateSelection = prepareChocolateSelectionForEpisode(episodeNumber, [...activeCast]);
         const smackdownEpisode = generateStandaloneLaLaPaRUZaSmackdownEpisode({
@@ -34331,7 +34497,7 @@
       if (state.seasonSetup.specialChallenges.has("choose-your-own-adventure") &&
           (isGoldenBeaverFormat() || effectiveEliminationFormat() === "regular") &&
           !episodes.some((episode) => episode.specialChallenge === "choose-your-own-adventure") &&
-          activeCast.length >= 8 && activeCast.length % 2 === 0 && activeCast.length > competitiveFinalistTarget + 1 &&
+          activeCast.length >= 8 && activeCast.length % 2 === 0 && activeCast.length > competitiveFinalistTarget + 1 && (!Number(state.seasonSetup.choiceAdventureTop) || activeCast.length <= Number(state.seasonSetup.choiceAdventureTop)) &&
           (!classicImmunityEnabled() || (!isGoldenBeaverFormat() && activeCast.length - classicImmunityActiveIdsForEpisode({ isPremiere: false }, activeCast, episodes).length >= 4)) && premiereFormat !== "rateaqueen" &&
           episodeNumber >= 2) {
         const episode = generateChoiceAdventureEpisode({ number: episodeNumber, participants: [...activeCast], usedSongIds: usedLipSyncSongs, priorEpisodes: episodes, seasonFlags, usedSnatchGameCharacters, usedChallengeNames, premiereFormat });
@@ -34387,7 +34553,7 @@
       const woodenBeaverDue = Boolean(
         woodenBeaverSpecialEnabled &&
         !seasonFlags.woodenBeaverUsed &&
-        episodeNumber >= woodenBeaverTargetEpisode &&
+        (Number(state.seasonSetup.woodenBeaverTop) ? activeCast.length <= Number(state.seasonSetup.woodenBeaverTop) : episodeNumber >= woodenBeaverTargetEpisode) &&
         activeCast.length >= 5 &&
         !readingIFEvent &&
         !forcedProductionControl
@@ -34751,10 +34917,16 @@
         seasonTwists: [...(state.seasonSetup.seasonTwists || [])],
         immunityTwist: classicImmunityEnabled(),
         specialChallenges: [...(state.seasonSetup.specialChallenges || [])],
+        lalaparuzaTop: String(state.seasonSetup.lalaparuzaTop || "0"),
         nonelimLalaparuzaTop: String(state.seasonSetup.nonelimLalaparuzaTop || "8"),
+        smackdownTop: String(state.seasonSetup.smackdownTop || "8"),
+        woodenBeaverTop: String(state.seasonSetup.woodenBeaverTop || "0"),
+        choiceAdventureTop: String(state.seasonSetup.choiceAdventureTop || "0"),
+        midseasonRateTop: String(state.seasonSetup.midseasonRateTop || "0"),
         awards: [...(state.seasonSetup.awards || [])],
         productionControls: [...(state.seasonSetup.productionControls || [])],
         rupaulMode: Boolean(state.seasonSetup.rupaulMode),
+        semiGodMode: Boolean(state.seasonSetup.semiGodMode),
         bouletsMode: Boolean(state.seasonSetup.bouletsMode),
         disableChallengeRiggory: challengeRiggoryDisabled(),
         disableLipSyncRiggory: lipSyncRiggoryDisabled(),
@@ -35538,7 +35710,11 @@
     return episode?.sections?.[state.seasonRuntime.currentSection] || "";
   }
 
+  function phase7SectionLabel(section) {
+    return section === "Entrances 2" ? "Entrances" : section === "Mini-Challenge 2" ? "Mini-Challenge" : section;
+  }
   function sectionBackground(section) {
+    section = phase7SectionLabel(section);
     const backgroundEpisode = currentEpisodeData();
     if (runtimeHasHoliSlay()) {
       if (section === "Entrances") return `${BACKGROUND_BASE}christmas_entrance.webp`;
@@ -35574,7 +35750,7 @@
     if (section === "Reunion Lip Sync Smackdown") return `${BACKGROUND_BASE}reunionlipsync.webp`;
     if (section === "Game Within a Game") return `${BACKGROUND_BASE}mainstage.webp`;
     if (section === "Reunion" || section === "Jury" || section === "Lipsync For The Finale") return `${BACKGROUND_BASE}mainstage.webp`;
-    if (section === "Entrances" || section === "Late Queen Reveal") return `${BACKGROUND_BASE}entrance.webp`;
+    if (["Entrances","Entrances 2","Late Queen Reveal"].includes(section)) return `${BACKGROUND_BASE}entrance.webp`;
     if (FINALE_AWARDS.some((award) => award.name === section)) return `${BACKGROUND_BASE}mainstage.webp`;
     if (
       [
@@ -35647,7 +35823,7 @@
       option.value = String(index);
       option.textContent = state.seasonRuntime.hausMother
         ? (episode.isFinale ? "FINALE" : `WEEK ${episode.number}`)
-        : (episode.holiSlay ? "HOLI-SLAY" : (episode.adoption ? "EPISODE 1" : (episode.isFinale ? "FINALE" : `EPISODE ${episode.number}`)));
+        : (episode.holiSlay ? "HOLI-SLAY" : (episode.adoption ? "EPISODE 1" : (episode.isFinale ? "FINALE" : `EPISODE ${phase7EpisodeLabel(episode,episodes)}`)));
       els.episodeSelect.append(option);
     });
 
@@ -35684,10 +35860,14 @@
     return card;
   }
 
+  function phase7OpeningGroup(episode) {
+    if(!episode?.splitOpening) return null;
+    const section=currentSectionName(); return episode.splitOpening[section.endsWith(" 2") ? 1 : 0];
+  }
   function scheduleNextEntrance() {
     clearRuntimeTimers();
-    if (state.activeScreen !== "runtime" || currentSectionName() !== "Entrances") return;
-    const episode = currentEpisodeData();
+    if (state.activeScreen !== "runtime" || !["Entrances","Entrances 2"].includes(currentSectionName())) return;
+    const episode = phase7OpeningGroup(currentEpisodeData()) || currentEpisodeData();
     const entrances = episode?.entrances || state.seasonRuntime.entrances || [];
     const entranceIndex = Number.isFinite(episode?.entranceIndex)
       ? episode.entranceIndex
@@ -35699,7 +35879,7 @@
       if (current) current.classList.add("is-leaving");
 
       window.setTimeout(() => {
-        const episode = currentEpisodeData();
+        const episode = phase7OpeningGroup(currentEpisodeData()) || currentEpisodeData();
         if (episode?.entrances) episode.entranceIndex = (Number(episode.entranceIndex) || 0) + 1;
         else state.seasonRuntime.entranceIndex += 1;
         persistState();
@@ -35732,7 +35912,7 @@
 
   function renderEntrancesSection() {
     clearRuntimeTimers();
-    const episode = currentEpisodeData();
+    const episode = phase7OpeningGroup(currentEpisodeData()) || currentEpisodeData();
     const entrances = episode?.entrances || state.seasonRuntime.entrances || [];
     const rawIndex = Number.isFinite(episode?.entranceIndex)
       ? episode.entranceIndex
@@ -36415,7 +36595,7 @@
   function renderMiniChallengeSection() {
     clearRuntimeTimers();
     const episode = currentEpisodeData();
-    const mini = episode?.miniChallenge;
+    const mini = phase7OpeningGroup(episode)?.miniChallenge || episode?.miniChallenge;
 
     els.runtimeContent.replaceChildren();
     els.runtimeContent.className = "runtime-content runtime-content--mini";
@@ -37768,7 +37948,14 @@
 
     const shell = document.createElement("div");
     shell.className = "maxi-performance-view";
-
+    if (episode.splitOpening) {
+      const reunion=document.createElement("header");reunion.className="maxi-challenge-header";
+      const heading=document.createElement("h3");heading.className="maxi-challenge-name";heading.textContent="THE GROUPS UNITE";
+      const text=document.createElement("p");text.className="maxi-challenge-description";text.textContent="Both groups meet in the werkroom and compete together for the first time.";
+      const portraits=document.createElement("div");portraits.className="status-lineup";
+      reunion.classList.add("phase7-reunion");
+      episode.castIds.forEach(id=>{const card=makeStatusContestant(id);if(card)portraits.append(card);});reunion.append(heading,text,portraits);shell.append(reunion);
+    }
     const header = document.createElement("header");
     header.className = "maxi-challenge-header";
 
@@ -38327,7 +38514,7 @@ function renderRunwaySection() {
   function renderRivalPairsJudging(shell, episode, maxi) {
     const intro = document.createElement("p");
     intro.className = "judging-mode-message";
-    intro.textContent = "Each rival pair has a battle winner. Overall performance determines the top and bottom groups.";
+    intro.textContent = "One contestant from each rival pair delivered the better performance. Their partners are in the bottom group.";
     shell.append(intro);
 
     const matchups = document.createElement("div");
@@ -38356,7 +38543,7 @@ function renderRunwaySection() {
     topGroup.className = "team-judging-winner rival-judging-top-group";
     const topTitle = document.createElement("p");
     topTitle.className = "judging-mode-message";
-    topTitle.textContent = "The strongest overall performers are the top group of the week!";
+    topTitle.textContent = "The best contestants from each pair are the top group of the week!";
     topGroup.append(topTitle);
     appendQueenLineup(topGroup, maxi.rivalTopIds || [], "judged");
     shell.append(topGroup);
@@ -38686,7 +38873,7 @@ function renderRunwaySection() {
         judgedText.textContent = `${joinQueenNames(maxi.judgedIds || [])}, tonight one of you wins and everyone else will enter the Smackdown.`;
       } else if (episode?.premiereMode === "season9") {
         judgedText.textContent = `${joinQueenNames(maxi.judgedIds || [])}, you represent the tops of the week. In this premiere... nobody is going home tonight!`;
-      } else if (["season12", "porkchop-group", "slayers", "leg-up"].includes(episode?.premiereMode)) {
+      } else if (["global-all-stars", "season12", "porkchop-group", "slayers", "leg-up"].includes(episode?.premiereMode)) {
         judgedText.textContent = `${joinQueenNames(maxi.judgedIds || [])}, you represent the tops${maxi.bottomPoolIds?.length ? " and bottoms" : ""} of the week. No one is going home this episode!`;
       } else if (["nonelimtop2", "roses-thorns"].includes(episode?.premiereMode)) {
         judgedText.textContent = `${joinQueenNames(maxi.judgedIds || [])}, you represent the tops and bottoms of the week.`;
@@ -42529,6 +42716,8 @@ function renderRunwaySection() {
   const TRACK_RECORD_ORDER = [
     "WINNER",
     "RUNNER UP",
+    "LOST 6TH ROUND",
+    "LOST 5TH ROUND",
     "LOST 4TH ROUND",
     "LOST 3RD ROUND",
     "LOST 2ND ROUND",
@@ -42588,6 +42777,9 @@ function renderRunwaySection() {
     "SAFE (Round 1)",
     "SAFE (Round 2)",
     "SAFE (Round 3)",
+    "SAFE (Round 4)",
+    "SAFE (Round 5)",
+    "SAFE (Round 6)",
     " BTM2",
     "BTM2 + QUIT",
     "WIN + QUIT",
@@ -42639,6 +42831,8 @@ function renderRunwaySection() {
     if (raw.startsWith("WINNER")) normalized = "WINNER";
     else if (lftfRoundNumber(raw)) normalized = "TOP 3";
     else if (raw.startsWith("RUNNER UP")) normalized = "RUNNER UP";
+    else if (raw.startsWith("LOST 6TH ROUND")) normalized = "LOST 6TH ROUND";
+    else if (raw.startsWith("LOST 5TH ROUND")) normalized = "LOST 5TH ROUND";
     else if (raw.startsWith("LOST 4TH ROUND")) normalized = "LOST 4TH ROUND";
     else if (raw.startsWith("LOST 3RD ROUND")) normalized = "LOST 3RD ROUND";
     else if (raw.startsWith("LOST 2ND ROUND")) normalized = "LOST 2ND ROUND";
@@ -43568,6 +43762,10 @@ function renderRunwaySection() {
     if (raw.startsWith("LOST 2ND ROUND")) return "lost-second-round";
     if (raw.startsWith("LOST 3RD ROUND")) return "lost-third-round";
     if (raw.startsWith("LOST 4TH ROUND")) return "lost-fourth-round";
+    if (raw.startsWith("LOST 5TH ROUND")) return "lost-fifth-round";
+    if (raw.startsWith("LOST 6TH ROUND")) return "lost-sixth-round";
+    const safeRound=trimmed.match(/^SAFE \(ROUND ([1-6])\)$/i);
+    if(safeRound) return `lala-round${safeRound[1]}-safe`;
 
     const thailandKey = raw.trim();
     const thailandClasses = {
@@ -44108,7 +44306,7 @@ function renderRunwaySection() {
       (winBottomDisplay ? `WIN + ${winBottomDisplay[1]}` : (winExtDisplay ? "WIN + EXT" : null));
     if (thailandDisplayValue) displayResult = thailandDisplayValue;
 
-    const lalaRoundMatch = rawResult.match(/^SAFE \(Round ([123])\)$/);
+    const lalaRoundMatch = rawResult.match(/^SAFE \(Round ([1-6])\)$/);
     if (lalaRoundMatch) displayResult = "SAFE";
 
     const lftfRoundResult = lftfRoundNumber(randomReturnBaseResult);
@@ -44116,7 +44314,7 @@ function renderRunwaySection() {
       let returnDisplay = randomReturnBaseResult.replace(/ELIMINATED/g, "ELIM");
       const returnThailandDisplay = thailandDisplay[randomReturnBaseResult];
       if (returnThailandDisplay) returnDisplay = returnThailandDisplay;
-      const returnLalaRound = randomReturnBaseResult.match(/^SAFE \(Round ([123])\)$/);
+      const returnLalaRound = randomReturnBaseResult.match(/^SAFE \(Round ([1-6])\)$/);
       if (returnLalaRound) returnDisplay = "SAFE";
       resultText.append(document.createTextNode("RTRN"));
       resultText.append(document.createElement("br"));
@@ -44508,7 +44706,7 @@ function renderRunwaySection() {
     if (hasCountry) widths.push(72);
 
     widths.push(...Array(episodeCount).fill(78));
-    if (table.querySelector(".track-record__ppe-head")) widths.push(82);
+    table.querySelectorAll(".track-record__ppe-head").forEach(()=>widths.push(82));
     const tableWidth = widths.reduce((sum, width) => sum + width, 0);
 
     const oldCols = table.querySelector("colgroup");
@@ -44564,7 +44762,7 @@ function renderRunwaySection() {
       ".track-record__placement-main, .track-record__placement-sub, " +
       ".track-record__placement-note, .track-record__mini-note, " +
       ".track-record__rank-placement, .track-record__rank-annotation, " +
-      ".track-record__contestant-name, .track-record__contestant-bracket, " +
+      ".track-record__contestant-name, .track-record__contestant-bracket, .track-record__episode-label, " +
       ".tournament-track-points, .tournament-track-mvq, .tournament-track-cut"
     ));
     const pieces = namedPieces.length ? namedPieces : [cell];
@@ -45067,6 +45265,7 @@ function renderRunwaySection() {
 
   }
 
+  function phase7EpisodeLabel(episode,episodes) {return episode.displayNumber || (episodes.some(e=>e.splitOpening)&&Number(episode.number)>1 ? String(Number(episode.number)+1):String(episode.number));}
   function renderTrackRecordSection({ statisticsMode = false } = {}) {
     clearRuntimeTimers();
     const currentEpisodeIndex = state.seasonRuntime.currentEpisode;
@@ -45108,7 +45307,7 @@ function renderRunwaySection() {
     episodes.forEach((episode) => {
       const th = document.createElement("th");
       th.className = "track-record__episode-number";
-      th.textContent = String(episode.number);
+      th.textContent = phase7EpisodeLabel(episode, episodes);
       numbersRow.append(th);
     });
 
@@ -45184,6 +45383,7 @@ function renderRunwaySection() {
             const annotation = document.createElement("span");
             annotation.className = "track-record__rank-annotation";
             annotation.textContent = formatRankAnnotation(placementRow.exitAnnotation);
+            if(/disqualified/i.test(annotation.textContent)) annotation.classList.add("track-record__rank-annotation--disqualified");
             rank.append(annotation);
           }
           if (placementRow.returnOriginalPlacementAnnotation) {
@@ -45214,6 +45414,7 @@ function renderRunwaySection() {
       contestantName.textContent = queen.fullName || queen.nickname || queen.id;
       contestant.append(contestantName);
 
+    phase7RuntimeName(contestant,state.seasonRuntime,row.id);
     if (runtimeHasTournamentFormat()) {
         const tournamentRecord = state.seasonRuntime?.tournamentRecords?.[row.id];
         const bracket = state.seasonRuntime?.tournamentSetupSnapshot?.brackets?.find(
@@ -48826,7 +49027,7 @@ function renderRunwaySection() {
         const button = document.createElement("button");
         button.type = "button"; button.className = "runtime-section-tab"; button.dataset.sectionIndex = String(index); button.setAttribute("role", "tab");
         const selected = index === state.seasonRuntime.currentSection;
-        button.classList.toggle("is-active", selected); button.setAttribute("aria-selected", selected ? "true" : "false"); button.textContent = name.toUpperCase();
+        button.classList.toggle("is-active", selected); button.setAttribute("aria-selected", selected ? "true" : "false"); button.textContent = phase7SectionLabel(name).toUpperCase();
         if (directorModeEnabled() && index > unlockedSection) button.disabled = true;
         if (runtimeHasHoliSlay()) {
           const smackdownIndex = episode.sections.indexOf("Holi-Slay Smackdown");
@@ -53478,11 +53679,11 @@ function renderRunwaySection() {
     const select = document.createElement("select"); select.className = "cloud-select"; select.setAttribute("aria-label", "Relationship snapshot");
     timeline.forEach((row,i) => select.add(new Option(row.label,String(i))));
     select.value = String(timeline.length-1);
-    const note = document.createElement("p"); note.className = "phase4-relationship-note";
+    
     const wrap = document.createElement("div"); wrap.className = "relationship-table-wrap";
     const table = document.createElement("table"); table.className = "relationship-table"; table.setAttribute("aria-label","Historical relationship scores"); wrap.append(table);
-    const render = () => { const row = timeline[Number(select.value)]; renderRelationshipTable({table, cast, snapshot:row.snapshot, readOnly:true}); note.textContent = row.exact ? "−10 ENEMIES · 0 NEUTRAL · +10 ALLIES" : "Historical archive: scores after Untucked, not necessarily the final episode state."; };
-    select.addEventListener("change",render); toolbar.append(select); shell.append(toolbar,wrap,note); render();
+    const render = () => { const row = timeline[Number(select.value)]; renderRelationshipTable({table, cast, snapshot:row.snapshot, readOnly:true}); };
+    select.addEventListener("change",render); toolbar.append(select); shell.append(toolbar,wrap); render();
   }
 
   function statisticsSections() {
@@ -57463,6 +57664,7 @@ function renderRunwaySection() {
     if (premiere === "nonelimrateaqueen") return spec("nonelim-rate-a-queen", "premiere", ["TOP2", "HIGH", "SAFE", "LOW", "BTM2"], { ...top2, BTM2: { min: 0, max: 2 } }, "win");
     if (premiere === "rateaqueen17") return spec("rate-a-queen-17", "premiere", ["TOP2", "HIGH", "SAFE", "BTM1", "RUN"], { ...top2, BTM1: { min: 0, max: 1 } }, "win");
     if (premiere === "uk3") return spec("uk3-dual-lipsync", "premiere", ["TOP2", "HIGH", "SAFE", "LOW", "BTM2"], { ...top2, ...bottom2 }, "win-and-elimination", { elimination: true });
+    if (premiere === "global-all-stars") return spec("global-all-stars", "premiere", ["TOP2", "HIGH"], top2, "win");
     if (TOP2_PREMIERE_MODES.has(premiere)) return spec(`top2-premiere-${premiere}`, "premiere", ["TOP2", "HIGH", "SAFE", "LOW"], top2, "win");
     if (premiere === "par") return spec("double-shantay-premiere", "premiere", ["WIN", "HIGH", "SAFE", "LOW", "BTM2"], { ...win, ...bottom2 }, "survival", { elimination: false });
 
@@ -59374,7 +59576,7 @@ function renderRunwaySection() {
       if (bottoms.length !== 2) {
         losers.forEach((queen) => { if (values[queen.id] === "BTM2") values[queen.id] = "SAFE"; });
         losers.slice().sort((a,b) => {
-          const score = (queen) => judgingFinalScoreForQueen(maxi, queen.id);
+          const score = (queen) => (maxi.performances || []).find((p) => normalizeContestantId(p.id) === normalizeContestantId(queen.id))?.score ?? 0;
           return Number(score(b)) - Number(score(a));
         }).slice(0, 2).forEach((queen) => { values[queen.id] = "BTM2"; });
       }
@@ -59637,7 +59839,7 @@ function renderRunwaySection() {
     if (!forWin && !cannotDoubleEliminate && !preventDoubleSurvivalOutcome && minimumSurvivors === 0) presetWrap.append(sashay);
     els.rupaulChoiceContent.append(presetWrap);
     updatePresets();
-    if (!forWin && !episode?.rupaulSpecialExit) {
+    if (!state.seasonSetup.semiGodMode && !forWin && !episode?.rupaulSpecialExit) {
       exitControls = appendDirectorSpecialExitControls(els.rupaulChoiceContent, rupaulRuntimeParticipants(episode), {
         ordinaryElements: [picker.shell, presetWrap], onChange: updateValidity,
       });
@@ -59836,7 +60038,7 @@ function renderRunwaySection() {
         const match = matches[matchIndex];
         const keyBase = config.keyFor(round, roundIndex, match, matchIndex);
         const songKey = `${keyBase}Song`;
-        if (match?.song && !rupaulDecisionExists(episode, songKey)) {
+        if (!state.seasonSetup.semiGodMode && match?.song && !rupaulDecisionExists(episode, songKey)) {
           openRuPaulListDecision({
             title: config.songTitle(round, roundIndex, match, matchIndex),
             key: songKey,
@@ -59919,7 +60121,7 @@ function renderRunwaySection() {
         const match = porkchop.matchups[index];
         const number = index + 1;
         const songKey = `porkchopM${number}Song`;
-        if (!rupaulDecisionExists(episode, songKey)) {
+        if (!state.seasonSetup.semiGodMode && !rupaulDecisionExists(episode, songKey)) {
           openRuPaulListDecision({
             title: `CHOOSE LIP SYNC ${number} SONG`,
             key: songKey,
@@ -59998,7 +60200,7 @@ function renderRunwaySection() {
         const match = matches[matchIndex];
         const keyBase = `lalaparuzaR${roundNumber}M${matchIndex + 1}`;
         const songKey = `${keyBase}Song`;
-        if (match?.song && !rupaulDecisionExists(episode, songKey)) {
+        if (!state.seasonSetup.semiGodMode && match?.song && !rupaulDecisionExists(episode, songKey)) {
           openRuPaulListDecision({
             title: `CHOOSE ROUND ${roundNumber} LIP SYNC SONG`,
             key: songKey,
@@ -60328,11 +60530,76 @@ function renderRunwaySection() {
     return false;
   }
 
+  function phase7SemiPools(episode,contestants){
+    const rules=rupaulEpisodeJudgingRules(episode),maxi=episode.maxiChallenge||{},raw=maxi.placements||{};
+    const top=rules.categories.includes("TOP2")?"TOP2":rules.categories.includes("WIN")?"WIN":null;
+    const bottom=rules.categories.find(x=>/^BTM/.test(x))||null;
+    const protectedKeys=new Set((rules.protectedIds||[]).map(normalizeContestantId));
+    const topKeys=new Set((maxi.topPoolIds||[]).map(normalizeContestantId));
+    const bottomKeys=new Set((maxi.bottomPoolIds||[]).map(normalizeContestantId));
+    const originalTop=contestants.filter(q=>String(raw[q.id]||"").trim()===top).map(q=>q.id);
+    const originalBottom=contestants.filter(q=>/^BTM/.test(String(raw[q.id]||"").trim())).map(q=>q.id);
+    const tops=top?contestants.filter(q=>{const value=String(raw[q.id]||"").trim();return originalTop.includes(q.id)||(!bottomKeys.has(normalizeContestantId(q.id))&&(topKeys.has(normalizeContestantId(q.id))||["HIGH","HIGH TEAM"].includes(value)));}):[];
+    const bottoms=bottom?contestants.filter(q=>{const key=normalizeContestantId(q.id),value=String(raw[q.id]||"").trim();return !protectedKeys.has(key)&&!tops.some(x=>x.id===q.id)&&(originalBottom.includes(q.id)||bottomKeys.has(key)||value==="LOW");}):[];
+    return {rules,top,bottom,tops,bottoms,originalTop,originalBottom};
+  }
+  function phase7SemiAssignments(episode,contestants,winners,bottoms){
+    const {rules,top,bottom,tops,bottoms:bottomPool,originalTop,originalBottom}=phase7SemiPools(episode,contestants);
+    const raw=episode.maxiChallenge.placements||{},ids=contestants.map(q=>q.id);
+    const norm=v=>{v=String(v||"SAFE").trim();if(/^BTM/.test(v)&&bottom)return bottom;if(v==="HIGH TEAM")v="HIGH";return rules.categories.includes(v)?v:(rules.categories.includes("SAFE")?"SAFE":rules.categories.includes("HIGH")?"HIGH":rules.categories[0]);};
+    const out=Object.fromEntries(ids.map(id=>[id,norm(raw[id])]));
+    if(winners.length!==originalTop.length||bottoms.length!==originalBottom.length||new Set(winners).size!==winners.length||new Set(bottoms).size!==bottoms.length||winners.some(id=>!tops.some(q=>q.id===id))||bottoms.some(id=>!bottomPool.some(q=>q.id===id)))return {};
+    const reassign=(pool,selected,category)=>{
+      if(!category)return;
+      const members=pool.map(q=>q.id),chosen=new Set(selected),vacated=members.filter(id=>out[id]===category&&!chosen.has(id)),incoming=members.filter(id=>chosen.has(id)&&out[id]!==category);
+      vacated.forEach((id,i)=>out[id]=out[incoming[i]]);
+      selected.forEach(id=>out[id]=category);
+    };
+    reassign(tops,winners,top);reassign(bottomPool,bottoms,bottom);
+    return out;
+  }
+
+  function phase7OpenSemiPlacements(episode,contestants){
+    if(!rupaulPlacementsSupported(episode)||episode.woodenBeaver?.used||episode.maxiChallenge?.rivalPairs||episode.teamFormat)return false;
+    const {rules,top,bottom,tops,bottoms:bottomPool,originalTop,originalBottom}=phase7SemiPools(episode,contestants);
+    const winnersCount=originalTop.length,bottomCount=originalBottom.length;
+    if(winnersCount>tops.length||bottomCount>bottomPool.length||(!winnersCount&&!bottomCount))return false;
+    let winners=[...originalTop],bottoms=[...originalBottom];
+    if(!rupaulValidateJudgingPlacements(episode,phase7SemiAssignments(episode,contestants,winners,bottoms)).valid)return false;
+    if(!showRuPaulModal("CHOOSE PLACEMENTS","is-wide-board"))return false;rupaulModalContext={key:"placements",simulatorFilled:false};
+    let topPicker,bottomPicker;
+    const validation=()=>{const overlap=winners.some(id=>bottoms.includes(id));const assignments=phase7SemiAssignments(episode,contestants,winners,bottoms);const valid=!overlap&&winners.length===winnersCount&&bottoms.length===bottomCount&&rupaulValidateJudgingPlacements(episode,assignments).valid;els.rupaulConfirmBtn.disabled=!valid;return valid;};
+    const picker=(title,pool,count,selected,onChange)=>{const label=document.createElement("h3");label.className="rupaul-choice-context";label.textContent=title;els.rupaulChoiceContent.append(label);const result=createRuPaulContestantPicker({contestants:pool,selectedIds:selected,minimum:count,maximum:count,onChange(ids){onChange(ids);validation();}});els.rupaulChoiceContent.append(result.shell);return result;};
+    if(winnersCount)topPicker=picker(top==="TOP2"?"CHOOSE TOP CONTESTANTS":"CHOOSE THE WINNER",tops,winnersCount,winners,ids=>winners=ids);
+    if(bottomCount)bottomPicker=picker("CHOOSE BOTTOM CONTESTANTS",bottomPool,bottomCount,bottoms,ids=>bottoms=ids);
+    const set=(w,b,sim)=>{winners=w;bottoms=b;topPicker?.setSelected(w,sim);bottomPicker?.setSelected(b,sim);validation();};
+    els.rupaulSimulatorBtn.onclick=()=>set(originalTop,originalBottom,true);
+    setRuPaulRandomHandler(()=>{for(let i=0;i<100;i++){const w=shuffled(tops).slice(0,winnersCount).map(q=>q.id),b=shuffled(bottomPool).slice(0,bottomCount).map(q=>q.id);set(w,b,false);if(validation())break;}});
+    els.rupaulConfirmBtn.onclick=()=>{if(validation())commitRuPaulDecision("placements",{assignments:phase7SemiAssignments(episode,contestants,winners,bottoms)},"player");};validation();return true;
+  }
+  function phase7SemiDecision(episode,section){
+    const contestants=rupaulRuntimeParticipants(episode);
+    if(["LaLaPaRuZa", "LaLaPaRUZa Smackdown", "LaLaPaRuZa Smackdown"].includes(section)&&maybeOpenRuPaulLalaparuzaDecision(episode,section))return true;
+    if(section==="Porkchop Lip Syncs"&&maybeOpenRuPaulPorkchopDecision(episode,section))return true;
+    if(section==="Slay-Off Extravaganza"&&maybeOpenRuPaulSlayOffDecision(episode,section))return true;
+    if(section==="Tournament Lip Syncs"&&maybeOpenRuPaulTournamentDecision(episode,section))return true;
+    if(section==="C.U.N.T. Test"&&maybeOpenRuPaulCuntTestDecision(episode,section))return true;
+    if(section==="Judging"&&episode.woodenBeaver?.used&&!rupaulDecisionExists(episode,"woodenBeaverWinner"))return openRuPaulContestantDecision({title:"CHOOSE CHALLENGE WINNER",key:"woodenBeaverWinner",contestants:phase7SemiPools(episode,contestants).tops,currentIds:[episode.woodenBeaver.winnerId],count:1});
+    if(section==="Placements"&&episode.choiceAdventure){for(const group of episode.choiceAdventure.groups){const roster=contestants.filter(q=>group.memberIds.includes(q.id)),base=`choiceAdventure:${group.category}:`,protectedIds=new Set(directorProtectedContestantIds(episode));if(!rupaulDecisionExists(episode,base+"winner")){const pool=roster.filter(q=>[group.winnerId,group.highId].includes(q.id));return openRuPaulContestantDecision({title:"CHOOSE THE WINNER",key:base+"winner",contestants:pool,currentIds:[group.winnerId],count:1});}if(!rupaulDecisionExists(episode,base+"bottoms")){const pool=roster.filter(q=>group.bottomIds.includes(q.id)&&!protectedIds.has(normalizeContestantId(q.id)));return openRuPaulContestantDecision({title:"CHOOSE THE BOTTOM TWO",key:base+"bottoms",contestants:pool,currentIds:group.bottomIds,count:2});}}}
+    if(section==="Placements"&&!rupaulDecisionExists(episode,"placements")&&contestants.length)return phase7OpenSemiPlacements(episode,contestants);
+    if(episode.isFinale&&section==="Final Results"&&!rupaulDecisionExists(episode,"finaleWinner")){const sync=episode.finale?.finalLipSync;const pool=(sync?.performerIds||[]).map(queenFromId).filter(Boolean);if(pool.length>1)return openRuPaulContestantDecision({title:"CHOOSE THE WINNER",key:"finaleWinner",contestants:pool,currentIds:sync.winnerIds||[],count:1});}
+    if(["Lip Sync","Lip Sync for the Win","Lip Sync for Your Legacy","Lip Sync for a Leg Up","Bottom 1 Showdown"].includes(section)){
+      const sync=currentRuPaulLipSync(episode,section);
+      const keys=rupaulLipSyncDecisionKeys(episode,section);if(sync?.occurs&&(sync.performerIds||[]).length>1&&!rupaulDecisionExists(episode,keys.outcome))return openRuPaulLipSyncOutcomeDecision(episode,sync,keys.outcome);
+    }
+    return false;
+  }
   function maybeOpenRuPaulDecisionForCurrentSection() {
     if (!rupaulModeEnabled() || !state.seasonRuntime?.started || rupaulModalContext || state.seasonRuntime.statisticsOpen) return false;
     const episode = currentEpisodeData();
     const section = currentSectionName();
     if (!episode || episode.dragula) return false;
+    if(state.seasonSetup.semiGodMode)return phase7SemiDecision(episode,section);
     if (maybeOpenRuPaulTournamentDecision(episode, section)) return true;
     if (maybeOpenRuPaulLoteriaDecision(episode, section)) return true;
     if (maybeOpenRuPaulRosconDecision(episode, section)) return true;
@@ -60351,7 +60618,7 @@ function renderRunwaySection() {
     if (maybeOpenRuPaulLftfEpisodeDecision(episode, section)) return true;
     if (maybeOpenRuPaulPotionDecision(episode, section)) return true;
 
-    if (section === "Mini-Challenge" && episode.miniChallenge?.occurs) {
+    if (section === "Mini-Challenge" && episode.miniChallenge?.occurs && !episode.splitOpening) {
       if (!episode.readingIFEvent?.activated && !rupaulDecisionExists(episode, "miniChallenge")) {
         const items = [...new Set(["Reading Is Fundamental", "Everybody Loves Puppets!", ...PHOTO_MINI_CHALLENGES, ...MINI_CHALLENGES])];
         const currentValue = episode.miniChallenge.type === "reading" ? "Reading Is Fundamental" : episode.miniChallenge.description;
@@ -60449,7 +60716,7 @@ function renderRunwaySection() {
         openRuPaulJudgingUnitDecision(episode);
         return true;
       }
-      const canChooseJudgingType = episode.premiereMode === "normal" && (!episode.forcedProductionControl || episode.forcedProductionControl === "force-slayers") && !episode.allWinners && !episode.allStars9 && !episode.tournamentFormat && !episode.maxiChallenge?.rivalPairs && !episode.conjoinedTwinsEvent?.activated;
+      const canChooseJudgingType = !episode.specialJudgingEvent?.scheduled && episode.premiereMode === "normal" && (!episode.forcedProductionControl || episode.forcedProductionControl === "force-slayers") && !episode.allWinners && !episode.allStars9 && !episode.tournamentFormat && !episode.maxiChallenge?.rivalPairs && !episode.conjoinedTwinsEvent?.activated;
       if (canChooseJudgingType && !rupaulDecisionExists(episode, "judgingType")) {
         openRuPaulJudgingDecision(episode, contestants);
         return true;
@@ -60690,7 +60957,7 @@ function renderRunwaySection() {
     const holiTrackRecord = runtimeHasHoliSlay() && section === "Track Record";
     els.runtimeStage.classList.toggle("is-holislay-track", holiTrackRecord);
     els.runtimeEpisodeLabel.textContent = holiTrackRecord ? "" : (runtimeHasHoliSlay() ? "HOLI-SLAY" : (episode.isFinale ? "FINALE" : `EPISODE ${episode.number}`));
-    els.runtimeSectionTitle.textContent = section.toUpperCase();
+    els.runtimeSectionTitle.textContent = phase7SectionLabel(section).toUpperCase();
     if (runtimeHasHoliSlay()) { els.statisticsBtn.hidden = true; els.episodeSelect.disabled = true; els.runtimeBackBtn.setAttribute("aria-label", "Back to HOLI-SLAY setup"); } else { els.statisticsBtn.hidden = false; els.runtimeBackBtn.setAttribute("aria-label", "Back to relationships"); }
     els.runtimeProgress.textContent = "";
 
@@ -60706,7 +60973,7 @@ function renderRunwaySection() {
     }
 
     if (section === "Intro") renderIntroSection();
-    else if (section === "Entrances") renderEntrancesSection();
+    else if (["Entrances","Entrances 2"].includes(section)) renderEntrancesSection();
     else if (section === "Reunion") {
       if (episode?.finale?.juryFinale) renderJuryReunionSection();
       else renderLFTFReunionSection();
@@ -60745,7 +61012,7 @@ function renderRunwaySection() {
     else if (section === "Golden Baguette") renderGoldenBaguetteHandoffSection();
     else if (section === "El Roscón de Reinas") renderRosconSection();
     else if (section === "Heart Successor") renderHeartSuccessorSection();
-    else if (section === "Mini-Challenge") renderMiniChallengeSection();
+    else if (["Mini-Challenge","Mini-Challenge 2"].includes(section)) renderMiniChallengeSection();
     else if (section === "Double Diamond") renderDoubleDiamondSection();
     else if (section === "Choice") renderChoiceAdventureSection();
     else if (section === "Maxi-Challenge") renderMaxiChallengeSection();
@@ -61090,15 +61357,8 @@ function renderRunwaySection() {
 
   let cloudClient = null;
   let cloudSession = null;
-  let cloudAuthMode = "login";
   let cloudLoading = false;
   let cloudDataLoadedUserId = "";
-  let cloudDataLastRefreshAt = 0;
-  let cloudSessionRefreshPromise = null;
-  let cloudSessionRefreshUserId = "";
-  const CLOUD_AUTH_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
-  const CLOUD_BOOTSTRAP_CACHE_KEY = "theCrownCloudBootstrap.v2";
-  const CLOUD_BOOTSTRAP_CACHE_TTL_MS = 3 * 60 * 1000;
   const CLOUD_BOOTSTRAP_COLLECTIONS = ["profile", "customContestants", "runways", "challenges", "songs", "franchises"];
   let cloudUniverseLoadedUserId = "";
   let cloudUniverseLoadPromise = null;
@@ -61113,7 +61373,6 @@ function renderRunwaySection() {
   let universeDetail = null;
   let universeContestantSort = "alphabet";
 
-  const CLOUD_ATTRIBUTE_MODE_STORAGE_KEY = "theCrownCustomAttributeModes.v1";
   const CLOUD_DRAGULA_RUNWAY_PREFIX = "__TC_DRAGULA__:";
   let cloudArchivedContestants = [];
   const cloudSeasonCache = new Map();
@@ -61121,37 +61380,266 @@ function renderRunwaySection() {
   const cloudMissingSeasonIds = new Set();
   const CLOUD_SEASON_ARCHIVE_BUCKET = "season-archives";
   const CLOUD_SEASON_ARCHIVE_ENCODING = "gzip-json-v1";
-  const CLOUD_LIMITS = Object.freeze({
-    franchises: 5,
-    seasonsPerFranchise: 50,
-    customContestants: 300,
-    runways: 150,
-    challenges: 150,
-    songs: 150,
-  });
-
-  function cloudAssertQuota(kind, { franchiseId = "", additional = 1 } = {}) {
-    let count = 0;
-    let maximum = 0;
-    let label = "items";
-    if (kind === "seasons") {
-      maximum = CLOUD_LIMITS.seasonsPerFranchise;
-      count = cloudData.seasons.filter((season) => String(season.franchise_id) === String(franchiseId)).length;
-      label = "seasons in this franchise";
-    } else {
-      maximum = CLOUD_LIMITS[kind];
-      count = Array.isArray(cloudData[kind]) ? cloudData[kind].length : 0;
-      label = {
-        franchises: "franchises", customContestants: "custom contestants",
-        runways: "runway themes", challenges: "custom challenges and exterminations",
-        songs: "custom songs",
-      }[kind] || kind;
-    }
-    if (!maximum) throw new Error("Unknown account limit.");
-    if (count + additional > maximum) {
-      throw new Error(`Account limit reached: ${maximum} ${label}. Delete an existing item to create another. Your existing saved data is unchanged.`);
-    }
+  function cloudAssertQuota() { if (!cloudClient) throw new Error("Local storage is unavailable. Use a regular browser window with site storage enabled."); }
+  const LOCAL_OWNER = "local";
+  const LOCAL_GROUPS = new Set(["custom_contestants", "custom_runways", "custom_challenges", "custom_songs", "franchises", "seasons", "season_contestants", "preferences", "images", "archives", "draft", "track_builder"]);
+  const LOCAL_ASSET_PREFIX = "tc-local-asset:";
+  const LOCAL_ASSET_RE = /(?<!tc-local-escape:)tc-local-asset:([a-f0-9]{64})/g;
+  const localAssetUrls = new Map(), localUrlHashes = new Map(), localDecodedRows = new Map();
+  let localDbPromise, localQueue = Promise.resolve();
+  function localRequest(request) {
+    return new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
   }
+  function localDatabase() {
+    if (!localDbPromise) localDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open("theCrownLocalUniverse", 1);
+      request.onupgradeneeded = () => { const store = request.result.createObjectStore("records", {keyPath:"key"}); store.createIndex("group", "group");store.createIndex("seasonId","seasonId"); };
+      request.onsuccess = () => { const db = request.result; db.onversionchange = () => { db.close(); localDbPromise = null; }; resolve(db); };
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Close other The Crown tabs and reload to open local storage."));
+    }).catch(error => { localDbPromise = null; throw error; });
+    return localDbPromise;
+  }
+  function localExclusive(fn) {
+    const run = () => navigator.locks?.request ? navigator.locks.request("theCrownLocalUniverseWrite", fn) : fn();
+    const result = localQueue.then(run, run); localQueue = result.catch(() => {}); return result;
+  }
+  async function localRead(group, id) {
+    const db = await localDatabase();
+    return localRequest(db.transaction("records").objectStore("records").get(`${group}:${id}`));
+  }
+  async function localRecords(group, seasonId=null) {
+    const db = await localDatabase(), store = db.transaction("records").objectStore("records");
+    if(group==="season_contestants"&&seasonId!==null&&store.indexNames.contains("seasonId"))return localRequest(store.index("seasonId").getAll(String(seasonId)));
+    return localRequest(group ? store.index("group").getAll(group) : store.getAll());
+  }
+  async function localCommit(puts = [], deletes = [], clear = false) {
+    const incoming=new Map(puts.filter(r=>r.group==="images").map(r=>[r.id,r]));
+    const references=new Set(puts.flatMap(r=>r.refs||[]));
+    for(const hash of references){
+      if(incoming.has(hash)||(!clear&&await localRead("images",hash)))continue;
+      if(clear)throw new Error("This backup is missing a referenced image.");
+      const url=localAssetUrls.get(hash),match=url?.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/);
+      if(!match)throw new Error("A referenced image is missing. Your previous save is unchanged.");
+      const blob=new Blob([localBytes(match[2])],{type:match[1]});
+      if(await localHash(blob)!==hash)throw new Error("A referenced image failed verification.");
+      const entry=localEntry("images",hash,blob);incoming.set(hash,entry);puts=[...puts,entry];
+    }
+    const db = await localDatabase();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("records", "readwrite"), store = tx.objectStore("records");
+      tx.oncomplete = () => resolve();
+      tx.onabort = tx.onerror = () => reject(tx.error || new Error("Local save failed. Existing data was not changed."));
+      try { if (clear) store.clear(); for (const key of deletes) store.delete(key); for (const record of puts) store.put(record); }
+      catch (error) { tx.abort(); reject(error); }
+    });
+  }
+  function localEntry(group, id, blob, codec = "binary") { return {key:`${group}:${id}`,group,id:String(id),blob,codec,revision:crypto.randomUUID(),createdAt:Date.now()}; }
+  function localBlobDataUrl(blob) { return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);}); }
+  async function localHash(blob) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+  async function localAssetUrl(hash) {
+    if (localAssetUrls.has(hash)) return localAssetUrls.get(hash);
+    const record = await localRead("images", hash);
+    if (!record) throw new Error("A locally saved image is missing. Restore a complete Universe backup.");
+    const url = await localBlobDataUrl(record.blob);
+    localAssetUrls.set(hash,url);localUrlHashes.set(url,hash);return url;
+  }
+  async function localStoreImage(blob) {
+    const hash = await localHash(blob);
+    await localExclusive(async()=>{if(!await localRead("images",hash)) await localCommit([localEntry("images",hash,blob)]);});
+    const url = await localAssetUrl(hash); return {path:`${LOCAL_OWNER}/image/${hash}`,publicUrl:url};
+  }
+  function localCompactText(text) {
+    return text.replace(/tc-local-(?:asset|escape):/g,match=>"tc-local-escape:"+match).replace(/data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+/g, url => localUrlHashes.has(url) ? LOCAL_ASSET_PREFIX + localUrlHashes.get(url) : url);
+  }
+  function localReferenceHashes(text){return [...new Set([...text.matchAll(LOCAL_ASSET_RE)].map(m=>m[1]))];}
+  async function localExpandText(text) {
+    const hashes = [...new Set([...text.matchAll(LOCAL_ASSET_RE)].map(m=>m[1]))];
+    const urls = new Map(await Promise.all(hashes.map(async hash=>[hash,await localAssetUrl(hash)])));
+    return text.replace(LOCAL_ASSET_RE,(_match,hash)=>urls.get(hash)).replace(/tc-local-escape:(tc-local-(?:asset|escape):)/g,"$1");
+  }
+  async function localInflate(blob, codec, max = 256*1024*1024) {
+    if(codec === "raw") { if(blob.size>max)throw new Error("Local record is too large.");return blob.text(); }
+    if(codec!=="gzip") throw new Error("Unsupported local data format.");
+    const reader=blob.stream().pipeThrough(new DecompressionStream("gzip")).getReader();let total=0;const chunks=[];
+    try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max)throw new Error("Compressed data exceeds the safe expansion limit.");chunks.push(value);}return new Blob(chunks).text();}
+    finally{await reader.cancel().catch(()=>{});}
+  }
+  async function localEncode(group,id,value) {
+    const text=localCompactText(JSON.stringify(value)), raw=new Blob([text],{type:"application/json"});
+    let packed=await tcGzipArchiveText(text);
+    if(group==="draft"&&text.length>65536&&text.length<TC_ARCHIVE_MAX_TEXT/2){try{const candidate=tcPackArchive(JSON.parse(text),true);if(JSON.stringify(tcUnpackArchive(candidate))===text){const compressed=await tcGzipArchiveText(JSON.stringify(candidate));if(compressed.size<packed.size)packed=compressed;}}catch{}}
+    const entry=localEntry(group,id,packed.size<raw.size?packed:raw,packed.size<raw.size?"gzip":"raw");entry.refs=localReferenceHashes(text);
+    if(group==="season_contestants")entry.seasonId=String(value.season_id);
+    return entry;
+  }
+  async function localDecode(record) {
+    if(!record)return null;
+    const cached=localDecodedRows.get(record.key);
+    if(cached?.revision===record.revision)return structuredClone(cached.value);
+    const encoded=JSON.parse(await localInflate(record.blob,record.codec));
+    const value=JSON.parse(await localExpandText(JSON.stringify(record.group==="draft"?tcUnpackArchive(encoded):encoded)));
+    if(record.group!=="draft"){localDecodedRows.delete(record.key);localDecodedRows.set(record.key,{revision:record.revision,value});if(localDecodedRows.size>12000)localDecodedRows.delete(localDecodedRows.keys().next().value);}
+    return structuredClone(value);
+  }
+  async function localRows(group,seasonId=null) {
+    const entries=await localRecords(group,seasonId),rows=[];
+    for(let i=0;i<entries.length;i+=48)rows.push(...await Promise.all(entries.slice(i,i+48).map(localDecode)));
+    return seasonId===null?rows:rows.filter(row=>String(row.season_id)===String(seasonId));
+  }
+  function localResult(fn) { return Promise.resolve().then(fn).then(data=>({data,error:null}),error=>({data:null,error})); }
+  function localQuery(group) {
+    let action="read",payload,projection="*",filters=[],orders=[],maximum=Infinity,singleMode="",exactId=null,exactSeasonId=null;
+    const query={
+      select(fields="*"){projection=fields;return query;},
+      eq(key,value){filters.push(row=>String(row[key])===String(value));if(key==="id")exactId=String(value);if(key==="season_id")exactSeasonId=String(value);return query;},
+      order(key,{ascending=true}={}){orders.push([key,ascending]);return query;},
+      limit(value){maximum=value;return query;},
+      single(){singleMode="single";return query;},maybeSingle(){singleMode="maybe";return query;},
+      insert(value){action="insert";payload=value;return query;},upsert(value){action="upsert";payload=value;return query;},
+      update(value){action="update";payload=value;return query;},delete(){action="delete";return query;},
+      then(resolve,reject){return localResult(async()=>{
+        if(group==="profiles")return singleMode?null:[];
+        if(group==="the_crown_storage_cleanup")return [];
+        if(!LOCAL_GROUPS.has(group)||["images","archives","preferences","draft","track_builder"].includes(group))throw new Error("Unknown local collection.");
+        const execute=async()=>{
+          const rowKey=exactId!==null?exactId:((action==="insert"||action==="upsert")&&!Array.isArray(payload)&&payload?.id?String(payload.id):null);
+          const isCreate=action==="insert"||action==="upsert";
+          const rows=rowKey!==null?[await localDecode(await localRead(group,rowKey))].filter(Boolean):isCreate?await Promise.all((Array.isArray(payload)?payload:[payload]).filter(item=>item?.id).map(async item=>localDecode(await localRead(group,String(item.id))))).then(rows=>rows.filter(Boolean)):await localRows(group,group==="season_contestants"?exactSeasonId:null), match=row=>filters.every(fn=>fn(row));let result=rows.filter(match);
+          if(action!=="read"){
+            const now=new Date().toISOString();let writes=[],deletes=[];
+            if(action==="insert"||action==="upsert"){
+              result=(Array.isArray(payload)?payload:[payload]).map(input=>{const id=String(input.id||crypto.randomUUID()),existing=rows.find(row=>String(row.id)===id);if(existing&&action==="insert")throw new Error("A record with that ID already exists.");return {...(existing||{}),created_at:existing?.created_at||now,updated_at:now,...input,id,user_id:LOCAL_OWNER};});
+              if(new Set(result.map(row=>row.id)).size!==result.length)throw new Error("Duplicate local record IDs.");
+              if(["custom_runways","custom_challenges","custom_songs"].includes(group))result=result.map(row=>({...row,simulator_mode:row.simulator_mode||(group==="custom_songs"?"drag-race":isDragulaMode()?"dragula":"drag-race")}));
+              writes=result;
+            }else if(action==="update"){result=result.map(row=>({...row,...payload,id:row.id,user_id:LOCAL_OWNER,updated_at:payload.updated_at||now}));writes=result;}
+            else if(action==="delete")deletes=result.map(row=>`${group}:${row.id}`);
+            if(singleMode==="single"&&result.length!==1)throw new Error("Expected exactly one saved record.");
+            await localCommit(await Promise.all(writes.map(row=>localEncode(group,row.id,row))),deletes);
+            for(const key of deletes)localDecodedRows.delete(key);
+          }
+          for(const [key,ascending] of orders.reverse())result.sort((a,b)=>{const x=a[key],y=b[key];return (x<y?-1:x>y?1:0)*(ascending?1:-1);});
+          result=result.slice(0,maximum);
+          if(projection!=="*"){const fields=projection.split(",").map(x=>x.trim());result=result.map(row=>Object.fromEntries(fields.filter(x=>Object.prototype.hasOwnProperty.call(row,x)).map(x=>[x,row[x]])));}
+          if(singleMode){if(result.length>1||(singleMode==="single"&&result.length!==1))throw new Error("Expected one local record.");return result[0]||null;}
+          return result;
+        };return action==="read"?execute():localExclusive(execute);
+      }).then(resolve,reject);}
+    };return query;
+  }
+  async function localPreferences() { return await localDecode(await localRead("preferences","universe"))||{}; }
+  async function localSetPreferences(patch) { return localExclusive(async()=>{const value={...await localPreferences(),...patch};await localCommit([await localEncode("preferences","universe",value)]);return value;}); }
+  async function localDeleteHistory(kind,id){return localExclusive(async()=>{
+    const seasons=await localRows("seasons"),rows=await localRows("season_contestants"),affected=seasons.filter(s=>kind==="franchise"?String(s.franchise_id)===String(id):String(s.id)===String(id)),ids=new Set(affected.map(s=>String(s.id)));
+    const deletes=affected.flatMap(s=>[`seasons:${s.id}`,`archives:${s.snapshot_path}`]);
+    deletes.push(...rows.filter(r=>ids.has(String(r.season_id))).map(r=>`season_contestants:${r.id}`));
+    if(kind==="franchise")deletes.push(`franchises:${id}`);
+    await localCommit([],deletes);deletes.forEach(key=>localDecodedRows.delete(key));return null;
+  });}
+  function createLocalClient(){return {
+    from:localQuery,
+    storage:{from(bucket){return {
+      download(path){return localResult(async()=>{if(bucket!==CLOUD_SEASON_ARCHIVE_BUCKET)throw new Error("Unsupported local archive request.");const entry=await localRead("archives",path);if(!entry)throw new Error("Local season archive not found.");return entry.blob;});},
+      remove(paths){return localResult(async()=>{if(bucket===CLOUD_SEASON_ARCHIVE_BUCKET)await localExclusive(async()=>{const used=new Set((await localRows("seasons")).map(s=>s.snapshot_path));await localCommit([],paths.filter(path=>!used.has(path)).map(path=>`archives:${path}`));});return [];});}
+    };}},
+    rpc(name,args){return localResult(async()=>{if(name==="the_crown_delete_season")return localDeleteHistory("season",args.p_season_id);if(name==="the_crown_delete_franchise")return localDeleteHistory("franchise",args.p_franchise_id);if(name==="the_crown_queue_storage")return null;throw new Error("Unknown local maintenance operation.");});}
+  };}
+  async function localSaveSeasonBundle(season,rows,archive){return localExclusive(async()=>{
+    const existing=await localRows("seasons");
+    if(existing.some(s=>String(s.id)===String(season.id)||(season.simulation_seed&&String(s.simulation_seed)===String(season.simulation_seed))))throw new Error("This simulation has already been saved to My Universe.");
+    if(!(await localRead("franchises",season.franchise_id)))throw new Error("The selected franchise no longer exists.");
+    const now=new Date().toISOString();season={...season,created_at:now,updated_at:now};
+    rows=rows.map(row=>({...row,id:crypto.randomUUID(),created_at:now,updated_at:now}));
+    const entries=await Promise.all([localEncode("seasons",season.id,season),...rows.map(row=>localEncode("season_contestants",row.id,row))]);
+    const expected=[season,...rows];
+    for(let i=0;i<entries.length;i++){if(!tcSameJson(expected[i],await localDecode(entries[i])))throw new Error("Local season verification failed. Nothing was saved.");}
+    const archiveEntry=localEntry("archives",season.snapshot_path,archive);archiveEntry.refs=localReferenceHashes(await localInflate(archive,"gzip",TC_ARCHIVE_MAX_TEXT));
+    await localCommit([...entries,archiveEntry]);return season;
+  });}
+  function localDownload(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  function localBase64(bytes){let s="";for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);}
+  function localBytes(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
+  async function localExportUniverse(){await phase7BuilderWrite.catch(()=>{});await stateWriteChain.catch(()=>{});return localExclusive(async()=>{
+    const records=await localRecords();const exported=[];
+    for(const entry of records){exported.push({group:entry.group,id:entry.id,codec:entry.codec,type:entry.blob.type,data:localBase64(new Uint8Array(await entry.blob.arrayBuffer())),hash:await localHash(entry.blob)});}
+    const backup=await tcGzipArchiveText(JSON.stringify({format:"the-crown-local-universe",version:1,records:exported}));
+    localDownload(backup,`The-Crown-Universe-${new Date().toISOString().slice(0,10)}.crown`);return exported.length;
+  });}
+  async function localImportUniverse(file){
+    if(!file||file.size>512*1024*1024)throw new Error("Choose a .crown backup smaller than 512 MB.");
+    const backup=JSON.parse(await localInflate(file,"gzip",768*1024*1024));
+    if(backup?.format!=="the-crown-local-universe"||backup.version!==1||!Array.isArray(backup.records)||backup.records.length>1000000)throw new Error("Invalid Universe backup.");
+    const records=[],keys=new Set(),assets=new Set(),references=new Set(),seasons=new Map(),franchises=new Set(),contestants=[];
+    for(const item of backup.records){
+      if(!item||!LOCAL_GROUPS.has(item.group)||typeof item.id!=="string"||!item.id||item.id.length>256||typeof item.data!=="string"||!(/^[a-f0-9]{64}$/).test(item.hash||""))throw new Error("Invalid backup record.");
+      const binary=["images","archives"].includes(item.group);if(binary?item.codec!=="binary":!["gzip","raw"].includes(item.codec))throw new Error("Invalid backup encoding.");
+      const blob=new Blob([localBytes(item.data)],{type:String(item.type||"")}),entry=localEntry(item.group,item.id,blob,item.codec);
+      if(keys.has(entry.key)||await localHash(blob)!==item.hash)throw new Error("A backup record is duplicated or corrupt.");keys.add(entry.key);
+      if(item.group==="images"){if(item.id!==item.hash||!/^image\/(png|jpeg|webp|gif)$/.test(blob.type))throw new Error("Invalid image record.");assets.add(item.id);}
+      else{
+        const text=await localInflate(blob,item.group==="archives"?"gzip":item.codec);entry.refs=localReferenceHashes(text);for(const hash of entry.refs)references.add(hash);
+        const encoded=JSON.parse(text),value=item.group==="draft"?tcUnpackArchive(encoded):encoded;
+        if(item.group==="archives"){const snap=tcUnpackArchive(value);if(!Array.isArray((snap?.runtime?.seasonRuntime||snap?.runtime)?.episodes))throw new Error("Invalid season archive.");}
+        else if(item.group==="draft"){if(item.id!=="current"||value?.localDraftVersion!==1||!Array.isArray(value.selectedIds))throw new Error("Invalid saved draft.");}
+        else if(item.group==="track_builder"){if(item.id!=="current"||!phase7ValidBuilder(value))throw new Error("Invalid saved track record.");}
+        else if(item.group==="preferences"){if(item.id!=="universe"||!value||typeof value!=="object"||Array.isArray(value))throw new Error("Invalid Universe preferences.");}
+        else {if(!value||value.id!==item.id||value.user_id!==LOCAL_OWNER)throw new Error("Invalid local record identity.");if(item.group==="seasons")seasons.set(value.id,value);if(item.group==="franchises")franchises.add(value.id);if(item.group==="season_contestants"){contestants.push(value);entry.seasonId=String(value.season_id);}}
+      }
+      records.push(entry);
+    }
+    for(const hash of references)if(!assets.has(hash))throw new Error("The backup is missing an image.");
+    for(const season of seasons.values())if(!franchises.has(season.franchise_id)||!keys.has(`archives:${season.snapshot_path}`))throw new Error("The backup is missing a franchise or archive.");
+    const rowsBySeason=new Map();
+    for(const row of contestants){if(!seasons.has(row.season_id))throw new Error("The backup contains a contestant without a season.");const decoded=tcDecodeContestantRow(row);if(!decoded.contestant_snapshot||!decoded.stats||normalizeContestantId(decoded.contestant_snapshot.id)!==normalizeContestantId(row.contestant_id))throw new Error("Invalid archived contestant record.");const ids=rowsBySeason.get(row.season_id)||new Set();const id=normalizeContestantId(row.contestant_id);if(ids.has(id))throw new Error("Duplicate contestant in saved season.");ids.add(id);rowsBySeason.set(row.season_id,ids);}
+    for(const season of seasons.values()){const integrity=season.snapshot?.archiveIntegrity,ids=rowsBySeason.get(season.id)||new Set();if(integrity?.status!=="complete"||integrity.expectedCount!==ids.size||!Array.isArray(integrity.contestantIds)||integrity.contestantIds.length!==ids.size||integrity.contestantIds.some(id=>!ids.has(normalizeContestantId(id))))throw new Error("The backup contains incomplete season data.");}
+    if(!confirm("Replace ALL locally saved Universe data with this backup? Export your current Universe first if you want to keep it."))return false;
+    await phase7BuilderWrite.catch(()=>{});await stateWriteChain.catch(()=>{});
+    fullSimulatorResetInProgress=true;
+    try{await localExclusive(async()=>{await localCommit(records,[],true);localDecodedRows.clear();localAssetUrls.clear();localUrlHashes.clear();});}
+    catch(error){fullSimulatorResetInProgress=false;throw error;}
+    try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(UI_STORAGE_KEY);await deleteLegacyStateFromDatabase();}catch(error){console.warn("Old draft cleanup was skipped",error);}
+    return true;
+  }
+  async function localReclaimUnusedImages({minimumAge=7*24*60*60*1000}={}) {
+    return localExclusive(async()=>{
+      const entries=await localRecords(),used=new Set();
+      for(const entry of entries){
+        if(entry.group==="images")continue;
+        let refs=entry.refs;
+        if(!Array.isArray(refs))refs=localReferenceHashes(await localInflate(entry.blob,entry.group==="archives"?"gzip":entry.codec));
+        if(refs.some(hash=>!(/^[a-f0-9]{64}$/).test(hash)))throw new Error("Image reference validation failed. No images were removed.");
+        for(const hash of refs)used.add(hash);
+      }
+      if(typeof state!=="undefined"){
+        const active=localCompactText(JSON.stringify({setup:setupStateSnapshot(),runtime:generatedSeasonSnapshot(),metadata:cloudSession?.user?.user_metadata}));
+        for(const hash of localReferenceHashes(active))used.add(hash);
+      }
+      const expired=entries.filter(entry=>entry.group==="images"&&Number.isFinite(entry.createdAt)&&Date.now()-entry.createdAt>=minimumAge&&!used.has(entry.id));
+      if(expired.length)await localCommit([],expired.map(entry=>entry.key));
+      return {files:expired.length,bytes:expired.reduce((n,entry)=>n+entry.blob.size,0)};
+    });
+  }
+  function localScheduleReclamation(){
+    if(!navigator.locks?.request||!cloudClient)return;
+    let last=0;try{last=Number(localStorage.getItem("theCrownLocalReclamationAt"))||0;}catch{}
+    if(Date.now()-last<24*60*60*1000)return;
+    const run=()=>localReclaimUnusedImages().then(()=>{try{localStorage.setItem("theCrownLocalReclamationAt",String(Date.now()));}catch{}}).catch(error=>console.warn("[THE CROWN] Unused image maintenance skipped.",error));
+    if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:10000});else setTimeout(run,1500);
+  }
+  function localBackupControls(){
+    const box=document.createElement("section");box.className="local-save-tools";
+    const text=document.createElement("div");text.innerHTML='<strong>LOCAL STORAGE</strong>';
+    const buttons=document.createElement("div");buttons.className="local-save-buttons";
+    const status=document.createElement("div");status.className="cloud-message";status.setAttribute("role","status");
+    const make=(label,fn)=>{const b=document.createElement("button");b.type="button";b.className="cloud-btn";b.textContent=label;b.addEventListener("click",async()=>{b.disabled=true;try{await fn();}catch(e){cloudSetMessage(status,cloudErrorMessage(e),"error");}finally{b.disabled=false;}});buttons.append(b);return b;};
+    make("EXPORT UNIVERSE",async()=>{cloudSetMessage(status,"Preparing compressed backup…");await localExportUniverse();cloudSetMessage(status,"Backup exported.","success");});
+    const file=document.createElement("input");file.type="file";file.accept=".crown";file.hidden=true;
+    make("IMPORT UNIVERSE",()=>file.click());
+    file.addEventListener("change",async()=>{if(!file.files[0])return;try{cloudSetMessage(status,"Checking backup…");if(await localImportUniverse(file.files[0])){alert("Universe restored. Reloading The Crown.");location.reload();}else cloudSetMessage(status,"Import cancelled.");}catch(e){cloudSetMessage(status,cloudErrorMessage(e),"error");}finally{file.value="";}});
+    box.append(text,buttons,file,status);localRecords().then(rows=>{const bytes=rows.reduce((n,r)=>n+r.blob.size,0);text.querySelector("strong").textContent=`LOCAL STORAGE · ${(bytes/1000000).toFixed(2)} MB`;}).catch(()=>{});return box;
+  }
+
 
   const cloudData = {
     profile: null,
@@ -61171,20 +61659,6 @@ function renderRunwaySection() {
   const CLOUD_GENRES = [...new Set(BUILTIN_LIPSYNC_SONGS.flatMap((song) => song.genres || []))]
     .sort((a, b) => String(a).localeCompare(String(b)));
 
-  function cloudAttributeModeStorage() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(CLOUD_ATTRIBUTE_MODE_STORAGE_KEY) || "{}");
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch {
-      return {};
-    }
-  }
-
-  function cloudAttributeModeKey(kind, rowId) {
-    const userId = cloudSession?.user?.id || "anonymous";
-    return `${userId}:${kind}:${String(rowId || "")}`;
-  }
-
   function cloudAttributeMode(kind, row) {
     if (!row) return "drag-race";
     const explicit = String(row.simulator_mode || row.simulatorMode || "").trim().toLowerCase();
@@ -61194,8 +61668,7 @@ function renderRunwaySection() {
     const skillMode = String(row.skills?.__simulatorMode || row.skills?.simulatorMode || "").trim().toLowerCase();
     if (kind === "challenges" && skillMode === "dragula") return "dragula";
     if (kind === "challenges" && ["drag-race", "drag_race", "dragrace"].includes(skillMode)) return "drag-race";
-    const stored = cloudAttributeModeStorage()[cloudAttributeModeKey(kind, row.id)];
-    return stored === "dragula" ? "dragula" : "drag-race";
+    return "drag-race";
   }
 
   function cloudRunwayThemeValue(row) {
@@ -61211,43 +61684,12 @@ function renderRunwaySection() {
     }, {});
   }
 
-  function rememberCloudAttributeMode(kind, rowId, mode = state.simulatorMode) {
-    if (!rowId) return;
-    const store = cloudAttributeModeStorage();
-    store[cloudAttributeModeKey(kind, rowId)] = mode === "dragula" ? "dragula" : "drag-race";
-    try { localStorage.setItem(CLOUD_ATTRIBUTE_MODE_STORAGE_KEY, JSON.stringify(store)); } catch {}
-  }
-
-  function forgetCloudAttributeMode(kind, rowId) {
-    if (!rowId) return;
-    const store = cloudAttributeModeStorage();
-    delete store[cloudAttributeModeKey(kind, rowId)];
-    try { localStorage.setItem(CLOUD_ATTRIBUTE_MODE_STORAGE_KEY, JSON.stringify(store)); } catch {}
-  }
-
   function cloudAttributesForMode(kind, rows, mode = state.simulatorMode) {
     const wanted = mode === "dragula" ? "dragula" : "drag-race";
     return (rows || []).filter((row) => cloudAttributeMode(kind, row) === wanted);
   }
 
-  function cloudConfig() {
-    const config = window.THE_CROWN_SUPABASE || {};
-    return {
-      url: String(config.url || "").trim(),
-      key: String(config.publishableKey || config.anonKey || "").trim(),
-    };
-  }
 
-  function cloudConfigured() {
-    const { url, key } = cloudConfig();
-    return Boolean(
-      window.supabase?.createClient &&
-      /^https:\/\//i.test(url) &&
-      key &&
-      !url.includes("PASTE_YOUR_") &&
-      !key.includes("PASTE_YOUR_")
-    );
-  }
 
   function cloudJsonSafe(value) {
     return JSON.parse(JSON.stringify(value, (_key, item) => {
@@ -61258,7 +61700,7 @@ function renderRunwaySection() {
   }
 
   async function phase4SaveCustomContestant(payload, editing, client = cloudClient, owner = cloudSession?.user?.id) {
-    if (!client || !owner || String(payload.user_id) !== String(owner)) throw new Error("Log in to save this contestant.");
+    if (!client || !owner || String(payload.user_id) !== String(owner)) throw new Error("Local saving is unavailable.");
     let query;
     if (editing) {
       const { id, user_id, ...patch } = payload;
@@ -61273,29 +61715,12 @@ function renderRunwaySection() {
   }
 
   function cloudErrorMessage(error, fallback = "Something went wrong.") {
-    const raw = String(error?.message || error?.error_description || error?.details || fallback);
-    if (/record ["']?new["']? has no field ["']?franchise_id/i.test(raw)) return "The database rejected the save because a trigger references a missing franchise_id field. Your changes were not saved. The site administrator must repair the affected Supabase trigger.";
-    if (/invalid login credentials/i.test(raw)) return "Incorrect username/email or password.";
-    if (/email not confirmed/i.test(raw)) return "Please confirm your email before logging in. You can resend the confirmation email below.";
-    if (/email rate limit|too many emails|over_email_send_rate_limit/i.test(raw)) return "Too many confirmation emails have been requested. Please try again later.";
-    if (cloudIsInvalidRefreshToken(error)) return "Your login session has expired. Please log in again.";
-    if (/THE_CROWN_LIMIT|account limit reached/i.test(raw)) return raw.replace(/^.*THE_CROWN_LIMIT:\s*/i, "Account limit reached: ");
-    if (/user already registered/i.test(raw)) return "An account with that email already exists.";
-    if (/duplicate key|profiles_username_key|username/i.test(raw) && /duplicate|unique|already/i.test(raw)) {
-      return "That username is already taken.";
-    }
-    return raw;
-  }
-
-  function cloudIsInvalidRefreshToken(error) {
-    const message = String(error?.message || error?.error_description || "");
-    const code = String(error?.code || "");
-    return /invalid refresh token|refresh token (?:not found|already used|expired|invalid)/i.test(message) ||
-      /refresh_token_not_found|refresh_token_already_used/i.test(code);
+    if(error?.name === "QuotaExceededError") return "Browser storage is full. Export your Universe and free up disk space before saving again. Existing data is safe.";
+    return String(error?.message || fallback);
   }
 
   function cloudSeasonUnavailableError() {
-    const error = new Error("This season is no longer available to your account. Return to My Universe to see your current seasons.");
+    const error = new Error("This season is no longer available on this device. Return to My Universe to see your current seasons.");
     error.code = "CLOUD_SEASON_UNAVAILABLE";
     return error;
   }
@@ -61607,55 +62032,10 @@ function renderRunwaySection() {
     return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10;
   }
 
-  function updateCloudLockState() {
-    els.sectionTabs.forEach((tab) => {
-      if (tab.dataset.protectedTab !== "true") return;
-      tab.classList.toggle("is-locked", !cloudSession);
-      tab.setAttribute("aria-disabled", cloudSession ? "false" : "true");
-    });
-
-    if (els.accountButton) {
-      if (!cloudConfigured()) {
-        els.accountButton.textContent = "SET UP CLOUD";
-      } else if (!cloudSession) {
-        els.accountButton.textContent = "LOG IN";
-      } else {
-        const username = cloudData.profile?.username || cloudSession.user?.user_metadata?.username || "ACCOUNT";
-        els.accountButton.textContent = `@${username}`;
-      }
-    }
-    if (els.logoutButton) els.logoutButton.hidden = !cloudSession;
-    updateUniverseSaveButton();
-  }
-
-  function cloudReadBootstrapCache(userId) {
-    try {
-      const cached = JSON.parse(sessionStorage.getItem(CLOUD_BOOTSTRAP_CACHE_KEY) || "null");
-      if (!cached || cached.userId !== userId || !Number.isFinite(cached.savedAt) ||
-          Date.now() - cached.savedAt > CLOUD_BOOTSTRAP_CACHE_TTL_MS ||
-          cached.savedAt > Date.now() || !cached.data) return null;
-      if (!CLOUD_BOOTSTRAP_COLLECTIONS.every((name) =>
-          Object.prototype.hasOwnProperty.call(cached.data, name) &&
-          (name === "profile" || Array.isArray(cached.data[name])))) return null;
-      return cached.data;
-    } catch {
-      return null;
-    }
-  }
-
-  function cloudWriteBootstrapCache(userId) {
-    if (!userId || cloudSession?.user?.id !== userId) return;
-    try {
-      const data = Object.fromEntries(CLOUD_BOOTSTRAP_COLLECTIONS.map((name) => [name, cloudData[name]]));
-      sessionStorage.setItem(CLOUD_BOOTSTRAP_CACHE_KEY, JSON.stringify({ userId, savedAt: Date.now(), data }));
-    } catch {
-      try { sessionStorage.removeItem(CLOUD_BOOTSTRAP_CACHE_KEY); } catch {}
-    }
-  }
-
-  function cloudClearBootstrapCache() {
-    try { sessionStorage.removeItem(CLOUD_BOOTSTRAP_CACHE_KEY); } catch {}
-  }
+  function updateCloudLockState() { updateUniverseSaveButton(); }
+  function cloudReadBootstrapCache() { return null; }
+  function cloudWriteBootstrapCache() {}
+  function cloudClearBootstrapCache() {}
 
   async function refreshCloudData({ rerender = true, suppressSimulatorRender = false, collections = null, allowSessionCache = false } = {}) {
     if (!cloudClient || !cloudSession?.user?.id) return;
@@ -61704,7 +62084,6 @@ function renderRunwaySection() {
       }
       if (!requested || isBootstrap) {
         cloudDataLoadedUserId = userId;
-        cloudDataLastRefreshAt = Date.now();
       }
       if (!requested || (requested.has("seasons") && requested.has("seasonContestants"))) {
         cloudUniverseLoadedUserId = userId;
@@ -61752,7 +62131,7 @@ function renderRunwaySection() {
 
   function ensureCloudUniverseData() {
     const userId = String(cloudSession?.user?.id || "");
-    if (!userId) return Promise.reject(new Error("Log in to access My Universe."));
+    if (!userId) return Promise.reject(new Error("Local saving is unavailable."));
     if (cloudUniverseLoadedUserId === userId) return Promise.resolve();
     if (cloudUniverseLoadPromise && cloudUniverseLoadUserId === userId) return cloudUniverseLoadPromise;
     const load = refreshCloudData({
@@ -61771,407 +62150,28 @@ function renderRunwaySection() {
     return load;
   }
 
-  async function handleCloudSession(session, { rerender = true } = {}) {
-    const previousUserId = String(cloudSession?.user?.id || "");
-    const nextUserId = String(session?.user?.id || "");
-    if (previousUserId && previousUserId !== nextUserId) {
-      cloudSeasonCache.clear();
-      cloudSeasonLoadPromises.clear();
-      cloudMissingSeasonIds.clear();
-      cloudDataLoadedUserId = "";
-      cloudDataLastRefreshAt = 0;
-      cloudUniverseLoadedUserId = "";
-      cloudUniverseLoadPromise = null;
-      cloudUniverseLoadUserId = "";
-      cloudClearBootstrapCache();
-      cloudData.profile = null;
-      cloudData.customContestants = [];
-      cloudData.runways = [];
-      cloudData.challenges = [];
-      cloudData.songs = [];
-      cloudData.franchises = [];
-      cloudData.seasons = [];
-      cloudData.seasonContestants = [];
-      cloudArchivedContestants = [];
-      universeSelectedFranchiseId = null;
-      universeDetail = null;
-    }
-    cloudSession = session || null;
-    if (cloudSession) {
-      if (cloudDataLoadedUserId === nextUserId &&
-          Date.now() - cloudDataLastRefreshAt < CLOUD_AUTH_REFRESH_INTERVAL_MS) {
-        updateCloudLockState();
-        return;
-      }
-      if (cloudSessionRefreshPromise && cloudSessionRefreshUserId === nextUserId) {
-        await cloudSessionRefreshPromise;
-        updateCloudLockState();
-        if (rerender) {
-          renderActiveFilters();
-          renderCast();
-          renderSearchResults();
-          const activePanel = els.sectionPanels.find((panel) => !panel.hidden)?.dataset.sectionPanel;
-          if (activePanel === "custom-contestants") renderCustomContestantsPanel();
-          if (activePanel === "attributes") renderCustomAttributesPanel();
-          if (activePanel === "universe") renderUniversePanel();
-        }
-      } else {
-        const load = refreshCloudData({ rerender, collections: CLOUD_BOOTSTRAP_COLLECTIONS, allowSessionCache: true });
-        cloudSessionRefreshPromise = load;
-        cloudSessionRefreshUserId = nextUserId;
-        try {
-          await load;
-          if (previousUserId !== nextUserId) {
-            cloudCleanPendingStorage().catch((error) => console.warn("[THE CROWN] Pending Storage cleanup will retry later.", error));
-          }
-        } finally {
-          if (cloudSessionRefreshPromise === load) {
-            cloudSessionRefreshPromise = null;
-            cloudSessionRefreshUserId = "";
-          }
-        }
-      }
-    } else {
-      cloudDataLoadedUserId = "";
-      cloudDataLastRefreshAt = 0;
-      cloudUniverseLoadedUserId = "";
-      cloudUniverseLoadPromise = null;
-      cloudUniverseLoadUserId = "";
-      cloudClearBootstrapCache();
-      cloudData.profile = null;
-      cloudData.customContestants = [];
-      cloudData.runways = [];
-      cloudData.challenges = [];
-      cloudData.songs = [];
-      cloudData.franchises = [];
-      cloudData.seasons = [];
-      cloudData.seasonContestants = [];
-      cloudSeasonCache.clear();
-      cloudSeasonLoadPromises.clear();
-      cloudMissingSeasonIds.clear();
-      cloudArchivedContestants = [];
-      if (els.allStarsPopover) closePopover(els.allStarsPopover);
-      allStarsBrowserState = null;
-      universeSelectedFranchiseId = null;
-      universeDetail = null;
-      state.franchiseFilter = { franchiseId: "", mode: "any" };
-      state.draftFranchiseFilter = { franchiseId: "", mode: "any" };
-      state.customFilter = false;
-      state.draftCustomFilter = false;
-      syncCloudContentIntoSimulator();
-      state.selectedIds = state.selectedIds.filter((id) => queenFromId(id));
-      updateCloudLockState();
-      renderActiveFilters();
-      renderCast();
-      renderSearchResults();
-      const activeProtected = els.sectionPanels.find((panel) => !panel.hidden && panel.dataset.sectionPanel !== "cast");
-      if (activeProtected && ["custom-contestants", "attributes", "universe"].includes(activeProtected.dataset.sectionPanel)) {
-        selectSection("cast");
-      }
-    }
-  }
-
   async function initializeCloudSystem() {
     bindCloudUi();
-    updateCloudLockState();
-    if (!cloudConfigured()) return;
-
-    const { url, key } = cloudConfig();
-    cloudClient = window.supabase.createClient(url, key, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-      },
-    });
-
-    let restoredSession = null;
     try {
-      const { data, error } = await cloudClient.auth.getSession();
-      if (error) {
-        if (cloudIsInvalidRefreshToken(error)) {
-          try { await cloudClient.auth.signOut({ scope: "local" }); }
-          catch (signOutError) { console.warn("[THE CROWN] Could not clear expired local session.", signOutError); }
-        } else {
-          console.warn("[THE CROWN] Could not restore cloud session.", error);
-        }
-      } else {
-        restoredSession = data?.session || null;
-      }
-    } catch (error) {
-      console.warn("[THE CROWN] Could not restore cloud session.", error);
+      await localDatabase();
+      cloudClient=createLocalClient();
+      cloudSession={user:{id:LOCAL_OWNER,user_metadata:await localPreferences()}};
+      await refreshCloudData({rerender:false,suppressSimulatorRender:true,collections:CLOUD_BOOTSTRAP_COLLECTIONS});
+      if(navigator.storage?.persisted && navigator.storage?.persist) navigator.storage.persisted().then(persisted=>{if(!persisted)navigator.storage.persist().catch(()=>{});}).catch(()=>{});
+    } catch(error) {
+      cloudClient=null;cloudSession=null;
+      console.error("[THE CROWN] Local storage could not be opened.",error);
+      setTimeout(()=>alert("Local saving is unavailable: "+cloudErrorMessage(error)),0);
     }
-    cloudSession = restoredSession;
-    if (cloudSession) {
-      await refreshCloudData({ rerender: false, suppressSimulatorRender: true,
-        collections: CLOUD_BOOTSTRAP_COLLECTIONS, allowSessionCache: true });
-    } else {
-      updateCloudLockState();
-    }
-
-    cloudClient.auth.onAuthStateChange((event, session) => {
-      window.setTimeout(async () => {
-        if (event === "PASSWORD_RECOVERY") {
-          cloudSession = session || cloudSession;
-          openAuthPopover("update-password");
-          return;
-        }
-        const incomingUserId = String(session?.user?.id || "");
-        const currentUserId = String(cloudSession?.user?.id || "");
-        if (event === "INITIAL_SESSION" && incomingUserId === currentUserId) return;
-        if (event === "TOKEN_REFRESHED" && incomingUserId && incomingUserId === currentUserId) {
-          cloudSession = session;
-          return;
-        }
-        if (event === "SIGNED_IN" && incomingUserId && incomingUserId === currentUserId &&
-            cloudDataLoadedUserId === incomingUserId &&
-            Date.now() - cloudDataLastRefreshAt < CLOUD_AUTH_REFRESH_INTERVAL_MS) {
-          cloudSession = session;
-          updateCloudLockState();
-          return;
-        }
-        if (event === "USER_UPDATED" && incomingUserId === currentUserId) {
-          cloudDataLoadedUserId = "";
-          cloudClearBootstrapCache();
-        }
-        try {
-          await handleCloudSession(session || null);
-        } catch (error) {
-          console.warn("[THE CROWN] Could not refresh account information.", error);
-        }
-      }, 0);
-    });
+    updateCloudLockState();
   }
-
   function bindCloudUi() {
-    if (cloudBound) return;
-    cloudBound = true;
-    els.castAllStarsBtn?.addEventListener("click", openAllStarsCasting);
-    els.browseAllContestantsBtn?.addEventListener("click", openContestantDirectory);
-
-    els.accountButton?.addEventListener("click", () => {
-      if (!cloudSession) openAuthPopover("login");
-      else {
-        selectSection("universe");
-      }
-    });
-
-    els.logoutButton?.addEventListener("click", async () => {
-      if (!cloudClient) return;
-      await cloudClient.auth.signOut();
-    });
-
-    els.saveUniverseBtn?.addEventListener("click", () => {
-      if (!cloudSession) {
-        openAuthPopover("login");
-        return;
-      }
-      openSeasonSavePopover();
-    });
+    if(cloudBound)return;cloudBound=true;
+    els.castAllStarsBtn?.addEventListener("click",openAllStarsCasting);
+    els.browseAllContestantsBtn?.addEventListener("click",openContestantDirectory);
+    els.saveUniverseBtn?.addEventListener("click",()=>cloudSession?openSeasonSavePopover():openAuthPopover());
   }
-
-  function openAuthPopover(mode = "login") {
-    cloudAuthMode = mode;
-    renderAuthPopover();
-    if (els.authPopover) openPopover(els.authPopover);
-  }
-
-  function renderAuthPopover() {
-    if (!els.authContent) return;
-    els.authContent.replaceChildren();
-
-    if (!cloudConfigured()) {
-      els.authPopoverTitle.textContent = "Cloud setup required";
-      const message = document.createElement("div");
-      message.className = "cloud-message is-error";
-      message.textContent = "Supabase is not configured yet. Add your Project URL and Publishable key to index.html, then complete the database setup instructions included with these files.";
-      els.authContent.append(message);
-      return;
-    }
-
-    if (cloudAuthMode === "update-password") {
-      els.authPopoverTitle.textContent = "Choose a new password";
-      const form = document.createElement("form");
-      form.innerHTML = `
-        <div class="cloud-field"><span>New password</span><input class="cloud-input" id="cloudNewPassword" type="password" minlength="8" autocomplete="new-password" required></div>
-        <div class="cloud-field" style="margin-top:10px"><span>Confirm password</span><input class="cloud-input" id="cloudNewPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required></div>
-        <div class="cloud-message" id="cloudAuthMessage"></div>
-        <div class="cloud-actions"><button class="cloud-btn cloud-btn--accent" type="submit">UPDATE PASSWORD</button></div>`;
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const message = form.querySelector("#cloudAuthMessage");
-        const password = form.querySelector("#cloudNewPassword").value;
-        const confirm = form.querySelector("#cloudNewPasswordConfirm").value;
-        if (password !== confirm) return cloudSetMessage(message, "Passwords do not match.", "error");
-        const { error } = await cloudClient.auth.updateUser({ password });
-        if (error) return cloudSetMessage(message, cloudErrorMessage(error), "error");
-        cloudSetMessage(message, "Password updated. You are signed in.", "success");
-        window.setTimeout(() => closePopover(els.authPopover), 700);
-      });
-      els.authContent.append(form);
-      return;
-    }
-
-    if (cloudAuthMode === "forgot") {
-      els.authPopoverTitle.textContent = "Reset password";
-      const form = document.createElement("form");
-      form.innerHTML = `
-        <div class="cloud-field"><span>Email</span><input class="cloud-input" id="cloudResetEmail" type="email" autocomplete="email" required></div>
-        <p class="cloud-help">We will email you a secure reset link.</p>
-        <div class="cloud-message" id="cloudAuthMessage"></div>
-        <div class="cloud-actions"><button class="auth-link" id="cloudBackToLogin" type="button">Back to login</button><button class="cloud-btn cloud-btn--accent" type="submit">SEND RESET LINK</button></div>`;
-      form.querySelector("#cloudBackToLogin").addEventListener("click", () => { cloudAuthMode = "login"; renderAuthPopover(); });
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const message = form.querySelector("#cloudAuthMessage");
-        const email = form.querySelector("#cloudResetEmail").value.trim();
-        cloudSetMessage(message, "Sending…");
-        const redirectTo = `${window.location.origin}${window.location.pathname}`;
-        const { error } = await cloudClient.auth.resetPasswordForEmail(email, { redirectTo });
-        if (error) return cloudSetMessage(message, cloudErrorMessage(error), "error");
-        cloudSetMessage(message, "Reset link sent. Check your email.", "success");
-      });
-      els.authContent.append(form);
-      return;
-    }
-
-    if (cloudAuthMode === "resend-confirmation") {
-      els.authPopoverTitle.textContent = "Resend confirmation email";
-      const form = document.createElement("form");
-      form.innerHTML = `
-        <div class="cloud-field"><span>Email</span><input class="cloud-input" id="cloudConfirmEmail" type="email" autocomplete="email" required></div>
-        <p class="cloud-help">Enter the email address used to create your account.</p>
-        <div class="cloud-message" id="cloudAuthMessage"></div>
-        <div class="cloud-actions"><button class="auth-link" id="cloudBackToLogin" type="button">Back to login</button><button class="cloud-btn cloud-btn--accent" type="submit">RESEND EMAIL</button></div>`;
-      form.querySelector("#cloudBackToLogin").addEventListener("click", () => { cloudAuthMode = "login"; renderAuthPopover(); });
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const submit = form.querySelector('button[type="submit"]');
-        const message = form.querySelector("#cloudAuthMessage");
-        submit.disabled = true;
-        cloudSetMessage(message, "Sending confirmation email…");
-        try {
-          const email = form.querySelector("#cloudConfirmEmail").value.trim();
-          const emailRedirectTo = `${window.location.origin}${window.location.pathname}`;
-          const { error } = await cloudClient.auth.resend({ type: "signup", email, options: { emailRedirectTo } });
-          if (error) throw error;
-          cloudSetMessage(message, "If this account needs confirmation, a new email has been requested. Check your inbox and spam folder.", "success");
-        } catch (error) {
-          cloudSetMessage(message, cloudErrorMessage(error), "error");
-        } finally {
-          submit.disabled = false;
-        }
-      });
-      els.authContent.append(form);
-      return;
-    }
-
-    const isRegister = cloudAuthMode === "register";
-    els.authPopoverTitle.textContent = isRegister ? "Create account" : "Log in";
-    const shell = document.createElement("div");
-    shell.innerHTML = `
-      <div class="auth-switches">
-        <button class="auth-switch ${isRegister ? "" : "is-active"}" data-auth-view="login" type="button">LOG IN</button>
-        <button class="auth-switch ${isRegister ? "is-active" : ""}" data-auth-view="register" type="button">CREATE ACCOUNT</button>
-      </div>`;
-    shell.querySelectorAll("[data-auth-view]").forEach((button) => button.addEventListener("click", () => {
-      cloudAuthMode = button.dataset.authView;
-      renderAuthPopover();
-    }));
-
-    const form = document.createElement("form");
-    if (isRegister) {
-      form.innerHTML = `
-        <div class="cloud-form-grid">
-          <label class="cloud-field"><span>Username</span><input class="cloud-input" id="cloudUsername" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" autocomplete="username" required><small class="cloud-help">3–24 characters: letters, numbers, underscore.</small></label>
-          <label class="cloud-field"><span>Email</span><input class="cloud-input" id="cloudEmail" type="email" autocomplete="email" required></label>
-          <label class="cloud-field"><span>Password</span><input class="cloud-input" id="cloudPassword" type="password" minlength="8" autocomplete="new-password" required></label>
-          <label class="cloud-field"><span>Confirm password</span><input class="cloud-input" id="cloudPasswordConfirm" type="password" minlength="8" autocomplete="new-password" required></label>
-        </div>
-        <div class="cloud-message" id="cloudAuthMessage"></div>
-        <div class="cloud-actions"><button class="cloud-btn cloud-btn--accent" type="submit">CREATE ACCOUNT</button></div>`;
-    } else {
-      form.innerHTML = `
-        <div class="cloud-field"><span>Username or email</span><input class="cloud-input" id="cloudIdentifier" autocomplete="username" required></div>
-        <div class="cloud-field" style="margin-top:10px"><span>Password</span><input class="cloud-input" id="cloudPassword" type="password" autocomplete="current-password" required></div>
-        <div class="cloud-message" id="cloudAuthMessage"></div>
-        <div class="cloud-actions"><button class="auth-link" id="cloudForgotPassword" type="button">Forgot password?</button><button class="cloud-btn cloud-btn--accent" type="submit">LOG IN</button></div>
-        <button class="auth-link" id="cloudResendConfirmation" type="button">Resend confirmation email</button>`;
-      form.querySelector("#cloudForgotPassword").addEventListener("click", () => { cloudAuthMode = "forgot"; renderAuthPopover(); });
-      form.querySelector("#cloudResendConfirmation").addEventListener("click", () => {
-        const identifier = form.querySelector("#cloudIdentifier").value.trim();
-        cloudAuthMode = "resend-confirmation";
-        renderAuthPopover();
-        if (identifier.includes("@")) els.authContent.querySelector("#cloudConfirmEmail").value = identifier;
-      });
-    }
-
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const message = form.querySelector("#cloudAuthMessage");
-      const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      cloudSetMessage(message, isRegister ? "Creating account…" : "Logging in…");
-      try {
-        if (isRegister) {
-          const username = form.querySelector("#cloudUsername").value.trim();
-          const email = form.querySelector("#cloudEmail").value.trim();
-          const password = form.querySelector("#cloudPassword").value;
-          const confirm = form.querySelector("#cloudPasswordConfirm").value;
-          if (password !== confirm) throw new Error("Passwords do not match.");
-          if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) throw new Error("Username must be 3–24 letters, numbers, or underscores.");
-          const { data: usernameAvailable, error: usernameError } = await cloudClient.rpc("username_available", { candidate: username });
-          if (usernameError) throw usernameError;
-          if (!usernameAvailable) throw new Error("That username is already taken.");
-          const emailRedirectTo = `${window.location.origin}${window.location.pathname}`;
-          const { data, error } = await cloudClient.auth.signUp({
-            email,
-            password,
-            options: { data: { username }, emailRedirectTo },
-          });
-          if (error) throw error;
-          if (data?.session) {
-            cloudSetMessage(message, "Account created. You are logged in.", "success");
-            window.setTimeout(() => closePopover(els.authPopover), 600);
-          } else {
-            cloudSetMessage(message, "Account created. Check your email to confirm your account, then log in.", "success");
-          }
-        } else {
-          const identifier = form.querySelector("#cloudIdentifier").value.trim();
-          const password = form.querySelector("#cloudPassword").value;
-          if (identifier.includes("@")) {
-            const { error } = await cloudClient.auth.signInWithPassword({ email: identifier, password });
-            if (error) throw error;
-          } else {
-            const { data, error } = await cloudClient.functions.invoke("username-login", {
-              body: { username: identifier, password },
-            });
-            if (error) {
-              if (error.name === "FunctionsFetchError" || error.context?.status === 402 || /failed to send a request/i.test(error.message || "")) {
-                throw new Error("Username login is temporarily unavailable. Try your email address and password instead.");
-              }
-              throw error;
-            }
-            if (!data?.access_token || !data?.refresh_token) throw new Error(data?.message || "Username login is not configured correctly.");
-            const { error: sessionError } = await cloudClient.auth.setSession({
-              access_token: data.access_token,
-              refresh_token: data.refresh_token,
-            });
-            if (sessionError) throw sessionError;
-          }
-          cloudSetMessage(message, "Logged in.", "success");
-          window.setTimeout(() => closePopover(els.authPopover), 450);
-        }
-      } catch (error) {
-        cloudSetMessage(message, cloudErrorMessage(error), "error");
-      } finally {
-        submit.disabled = false;
-      }
-    });
-
-    shell.append(form);
-    els.authContent.append(shell);
-  }
+  function openAuthPopover() { alert("Local saving is unavailable. Enable browser site storage and reload The Crown."); }
 
   function renderFranchiseFilterOptions() {
     if (!els.filterContent || !cloudSession || !cloudData.franchises.length) return;
@@ -62254,18 +62254,17 @@ function renderRunwaySection() {
 
   async function compressContestantImage(file, { logo = false } = {}) {
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    if (!file || !allowed.includes(file.type)) throw new Error("Select a JPEG, PNG, WebP or GIF image.");
+    if (!file || !file.size || !allowed.includes(file.type)) throw new Error("Select a JPEG, PNG, WebP or GIF image.");
     if (file.size > 12 * 1024 * 1024) throw new Error("This image is over 12 MB. Resize it before uploading.");
     const hardLimit = 60 * 1024;
     if (file.type === "image/gif") {
       if (file.size <= hardLimit) return file;
       throw new Error("Animated GIFs must be under 60 KB. Use a smaller GIF or a static image.");
     }
-    const target = (logo ? 20 : 25) * 1024;
+    const target = (logo ? 10 : 15) * 1024;
     let bitmap;
     try {
 
-      if (file.size <= target) return file;
       if (file.type === "image/webp" || file.type === "image/png") {
         const bytes = new Uint8Array(await file.arrayBuffer());
         const view = new DataView(bytes.buffer);
@@ -62286,8 +62285,9 @@ function renderRunwaySection() {
         }
       }
       bitmap = await createImageBitmap(file);
+      if (file.size <= target) return file;
       let best = file.size <= hardLimit ? file : null;
-      const passes = logo ? [[384,.78],[320,.70],[256,.64],[192,.56]] : [[384,.78],[320,.70],[256,.64],[224,.56],[192,.48]];
+      const passes = logo ? [[320,.76],[256,.68],[224,.60],[192,.52],[160,.44],[128,.36]] : [[320,.76],[288,.68],[256,.60],[224,.54],[192,.46],[160,.40],[128,.34]];
       for (const [maxSide, quality] of passes) {
         const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
         const canvas = document.createElement("canvas");
@@ -62303,24 +62303,12 @@ function renderRunwaySection() {
       if (!best || best.size > hardLimit) throw new Error("Could not compress this image below 60 KB. Try a smaller image.");
       return best;
     } catch (error) {
-      if (file.size <= hardLimit) return file;
+      if (bitmap && file.size <= hardLimit) return file;
       throw new Error(`Could not safely compress this image: ${error.message || "unsupported format"}`);
     } finally { bitmap?.close?.(); }
   }
 
-  async function uploadContestantImage(file, contestantId) {
-    const blob = await compressContestantImage(file);
-    const extension = ({"image/webp":"webp","image/jpeg":"jpg","image/png":"png","image/gif":"gif"})[blob.type];
-    const path = `${cloudSession.user.id}/${contestantId}/${Date.now()}.${extension}`;
-    const { error } = await cloudClient.storage.from("contestant-images").upload(path, blob, {
-      cacheControl: "31536000",
-      upsert: false,
-      contentType: blob?.type || file.type || "image/jpeg",
-    });
-    if (error) throw error;
-    const { data } = cloudClient.storage.from("contestant-images").getPublicUrl(path);
-    return { path, publicUrl: data?.publicUrl || "" };
-  }
+  async function uploadContestantImage(file) { return localStoreImage(await compressContestantImage(file)); }
 
   function franchiseLogoRegistry() {
     const value = cloudSession?.user?.user_metadata?.theCrownFranchiseLogos;
@@ -62363,11 +62351,7 @@ function renderRunwaySection() {
     const cleanIds = [...new Set((seasonIds || []).map(String).filter(Boolean))];
     if (cleanIds.length) registry[String(franchiseId)] = cleanIds;
     else delete registry[String(franchiseId)];
-    const { data, error } = await cloudClient.auth.updateUser({
-      data: { theCrownSeasonOrders: registry },
-    });
-    if (error) throw error;
-    if (data?.user) cloudSession = { ...cloudSession, user: data.user };
+    cloudSession.user.user_metadata = await localSetPreferences({theCrownSeasonOrders:registry});
   }
 
   function franchiseLogoUrl(franchiseOrId) {
@@ -62383,20 +62367,7 @@ function renderRunwaySection() {
     );
   }
 
-  async function uploadCloudLogo(file, category, itemId) {
-    if (!file) return null;
-    const blob = await compressContestantImage(file, { logo: true });
-    const extension = ({"image/webp":"webp","image/jpeg":"jpg","image/png":"png","image/gif":"gif"})[blob.type];
-    const path = `${cloudSession.user.id}/universe-logos/${category}/${itemId}/${Date.now()}.${extension}`;
-    const { error } = await cloudClient.storage.from("contestant-images").upload(path, blob, {
-      cacheControl: "31536000",
-      upsert: false,
-      contentType: blob?.type || file.type || "image/png",
-    });
-    if (error) throw error;
-    const { data } = cloudClient.storage.from("contestant-images").getPublicUrl(path);
-    return { path, publicUrl: data?.publicUrl || "" };
-  }
+  async function uploadCloudLogo(file) { return file ? localStoreImage(await compressContestantImage(file,{logo:true})) : null; }
 
   async function setFranchiseLogo(franchiseId, logo) {
     const registry = { ...franchiseLogoRegistry() };
@@ -62408,11 +62379,7 @@ function renderRunwaySection() {
     } else {
       delete registry[String(franchiseId)];
     }
-    const { data, error } = await cloudClient.auth.updateUser({
-      data: { theCrownFranchiseLogos: registry },
-    });
-    if (error) throw error;
-    if (data?.user) cloudSession = { ...cloudSession, user: data.user };
+    cloudSession.user.user_metadata = await localSetPreferences({theCrownFranchiseLogos:registry});
   }
 
   async function removeFranchiseLogo(franchiseId) {
@@ -62509,7 +62476,9 @@ function renderRunwaySection() {
       const contestants = [];
       for (const row of rows) {
         const image = { url: customSafeImageLink(row.image_url) };
-        if (includeImages && image.url && imageBytes < 17 * 1024 * 1024) {
+        const localImage=customEmbeddedImageData(row.image_url);
+        if(localImage){image.data=localImage;embedded++;imageBytes+=localImage.length;}
+        if (!image.data && includeImages && image.url && imageBytes < 17 * 1024 * 1024) {
           const data = await customImageDataFromUrl(image.url);
           if (data && imageBytes + data.length < 22 * 1024 * 1024) {
             image.data = data;
@@ -62632,7 +62601,7 @@ function renderRunwaySection() {
   }
 
   async function importCustomContestants(rows, message, commit) {
-    if (!cloudSession) throw new Error("Log in to import contestants.");
+    if (!cloudSession) throw new Error("Local saving is unavailable.");
     const selected = rows.filter((row) => row.valid && row.selected && !row.imported);
     if (!selected.length) return;
     try { cloudAssertQuota("customContestants", { additional: selected.length }); }
@@ -62812,7 +62781,7 @@ function renderRunwaySection() {
         <label class="cloud-field"><span>Country</span><input class="cloud-input" id="customQueenCountry" maxlength="60" placeholder="United States" required></label>
         <label class="cloud-field"><span>Flag</span><input class="cloud-input" id="customQueenFlag" maxlength="300" placeholder="🇺🇸 or image URL"></label>
         <label class="cloud-field"><span>Paste image link</span><input class="cloud-input" id="customQueenImageUrl" type="url" placeholder="https://..."></label>
-        <label class="cloud-field"><span>Upload image</span><input class="cloud-input" id="customQueenImageFile" type="file" accept="image/*"><small class="cloud-help">Uploads are resized/compressed before storage.</small></label>
+        <label class="cloud-field"><span>Upload image</span><input class="cloud-input" id="customQueenImageFile" type="file" accept="image/*"></label>
       </div>`;
 
     const skillPresets = {
@@ -62861,7 +62830,10 @@ function renderRunwaySection() {
       row.append(label, range, value);
       skills.append(row);
     });
-    form.append(skills);
+    const randomSkills = document.createElement("button");
+    randomSkills.type = "button"; randomSkills.className = "cloud-btn"; randomSkills.textContent = "RANDOMIZE SKILLS";
+    randomSkills.addEventListener("click", () => { form.querySelectorAll("[data-skill]").forEach(slider => { slider.value = String(randomIntInclusive(Number(slider.min), Number(slider.max))); slider.dispatchEvent(new Event("input", {bubbles:true})); }); });
+    form.append(randomSkills, skills);
     presetSelect.addEventListener("change", () => {
       const values = skillPresets[presetSelect.value];
       if (!values) return;
@@ -62958,8 +62930,8 @@ function renderRunwaySection() {
           imageUrl = uploaded.publicUrl;
           imagePath = uploaded.path;
         } else if (pastedUrl) {
-          imageUrl = pastedUrl;
-          imagePath = null;
+          if(/^data:image\//i.test(pastedUrl)){uploaded=await uploadContestantImage(await (await fetch(pastedUrl)).blob(),id);imageUrl=uploaded.publicUrl;imagePath=uploaded.path;}
+          else { imageUrl = customSafeImageLink(pastedUrl); imagePath = null; if(!imageUrl)throw new Error("Enter a valid HTTP or HTTPS image URL."); }
         }
         if (!imageUrl) throw new Error("Upload an image or paste an image link.");
 
@@ -63008,7 +62980,7 @@ function renderRunwaySection() {
     const sectionTitle = document.createElement("div");
     sectionTitle.className = "cloud-section-title";
     const h2 = document.createElement("h2");
-    h2.textContent = `MY CONTESTANTS · ${cloudData.customContestants.length}/${CLOUD_LIMITS.customContestants}`;
+    h2.textContent = `MY CONTESTANTS · ${cloudData.customContestants.length}`;
     sectionTitle.append(h2);
     page.append(sectionTitle);
 
@@ -63186,7 +63158,7 @@ function renderRunwaySection() {
       if (editing) payload.id = editing.id;
       const result = await cloudClient.from("custom_runways").upsert(payload).select("id").single();
       if (result.error) { cloudSetMessage(message, cloudErrorMessage(result.error), "error"); submit.disabled = false; return; }
-      rememberCloudAttributeMode("runways", result.data?.id || editing?.id, state.simulatorMode);
+      
       cloudAttributeEditId = null; await refreshCloudData({ rerender: false , collections: ["runways"] }); renderCustomAttributesPanel();
     });
     card.append(form); page.append(card);
@@ -63196,7 +63168,7 @@ function renderRunwaySection() {
       const theme = cloudRunwayThemeValue(row);
       list.append(attributeRow(theme, "", {
         edit: () => { cloudAttributeEditId = row.id; renderCustomAttributesPanel(); },
-        remove: async () => { if (!confirm(`Delete “${theme}”?`)) return; const { error } = await cloudClient.from("custom_runways").delete().eq("id", row.id); if (error) return alert(cloudErrorMessage(error)); forgetCloudAttributeMode("runways", row.id); await refreshCloudData({ rerender:false , collections: ["runways"] }); renderCustomAttributesPanel(); }
+        remove: async () => { if (!confirm(`Delete “${theme}”?`)) return; const { error } = await cloudClient.from("custom_runways").delete().eq("id", row.id); if (error) return alert(cloudErrorMessage(error));  await refreshCloudData({ rerender:false , collections: ["runways"] }); renderCustomAttributesPanel(); }
       }));
     });
     page.append(list);
@@ -63246,7 +63218,7 @@ function renderRunwaySection() {
       const payload = { user_id: cloudSession.user.id, name: nameField.querySelector("input").value.trim(), challenge_type: typeSelect.value, skills: skillWeights, updated_at: new Date().toISOString() }; if (editing) payload.id = editing.id;
       const result = await cloudClient.from("custom_challenges").upsert(payload).select("id").single();
       if (result.error) { cloudSetMessage(message, cloudErrorMessage(result.error), "error"); submit.disabled=false; return; }
-      rememberCloudAttributeMode("challenges", result.data?.id || editing?.id, state.simulatorMode);
+      
       cloudAttributeEditId=null; await refreshCloudData({rerender:false, collections: ["challenges"] }); renderCustomAttributesPanel();
     });
     card.append(form); page.append(card);
@@ -63259,7 +63231,7 @@ function renderRunwaySection() {
         : (MAXI_CATEGORY_LABELS[row.challenge_type] || row.challenge_type);
       list.append(attributeRow(row.name, `${challengeTypeLabel} · ${weightsText}`, {
         edit:()=>{cloudAttributeEditId=row.id;renderCustomAttributesPanel();},
-        remove:async()=>{if(!confirm(`Delete “${row.name}”?`))return;const{error}=await cloudClient.from("custom_challenges").delete().eq("id",row.id);if(error)return alert(cloudErrorMessage(error));forgetCloudAttributeMode("challenges",row.id);await refreshCloudData({rerender:false, collections: ["challenges"] });renderCustomAttributesPanel();}
+        remove:async()=>{if(!confirm(`Delete “${row.name}”?`))return;const{error}=await cloudClient.from("custom_challenges").delete().eq("id",row.id);if(error)return alert(cloudErrorMessage(error));await refreshCloudData({rerender:false, collections: ["challenges"] });renderCustomAttributesPanel();}
       }));
     });
     page.append(list);
@@ -63313,7 +63285,7 @@ function renderRunwaySection() {
         submit.disabled = false;
         return;
       }
-      rememberCloudAttributeMode("challenges", result.data?.id || editing?.id, "dragula");
+      
       cloudAttributeEditId = null;
       await refreshCloudData({ rerender: false , collections: ["challenges"] });
       renderCustomAttributesPanel();
@@ -63329,7 +63301,7 @@ function renderRunwaySection() {
         if (!window.confirm(`Delete “${row.name}”?`)) return;
         const { error } = await cloudClient.from("custom_challenges").delete().eq("id", row.id);
         if (error) return window.alert(cloudErrorMessage(error));
-        forgetCloudAttributeMode("challenges", row.id);
+        
         await refreshCloudData({ rerender: false , collections: ["challenges"] });
         renderCustomAttributesPanel();
       },
@@ -63348,10 +63320,10 @@ function renderRunwaySection() {
     const actions=document.createElement("div");actions.className="cloud-actions";
     if(editing){const cancel=document.createElement("button");cancel.type="button";cancel.className="cloud-btn";cancel.textContent="CANCEL";cancel.addEventListener("click",()=>{cloudAttributeEditId=null;renderCustomAttributesPanel();});actions.append(cancel);}
     const submit=document.createElement("button");submit.type="submit";submit.className="cloud-btn cloud-btn--accent";submit.textContent=editing?"SAVE":"CREATE SONG";actions.append(submit);form.append(actions);
-    form.addEventListener("submit",async(event)=>{event.preventDefault();submit.disabled=true;try{if(!editing)cloudAssertQuota("songs");}catch(error){cloudSetMessage(form.querySelector("#attributeMessage"),cloudErrorMessage(error),"error");submit.disabled=false;return;}const payload={user_id:cloudSession.user.id,song:form.querySelector("#customSongName").value.trim(),artist:form.querySelector("#customSongArtist").value.trim(),genre:genre.value,updated_at:new Date().toISOString()};if(editing)payload.id=editing.id;const result=await cloudClient.from("custom_songs").upsert(payload).select("id").single();if(result.error){cloudSetMessage(form.querySelector("#attributeMessage"),cloudErrorMessage(result.error),"error");submit.disabled=false;return;}rememberCloudAttributeMode("songs",result.data?.id||editing?.id,"drag-race");cloudAttributeEditId=null;await refreshCloudData({rerender:false, collections: ["songs"] });renderCustomAttributesPanel();});
+    form.addEventListener("submit",async(event)=>{event.preventDefault();submit.disabled=true;try{if(!editing)cloudAssertQuota("songs");}catch(error){cloudSetMessage(form.querySelector("#attributeMessage"),cloudErrorMessage(error),"error");submit.disabled=false;return;}const payload={user_id:cloudSession.user.id,song:form.querySelector("#customSongName").value.trim(),artist:form.querySelector("#customSongArtist").value.trim(),genre:genre.value,updated_at:new Date().toISOString()};if(editing)payload.id=editing.id;const result=await cloudClient.from("custom_songs").upsert(payload).select("id").single();if(result.error){cloudSetMessage(form.querySelector("#attributeMessage"),cloudErrorMessage(result.error),"error");submit.disabled=false;return;}cloudAttributeEditId=null;await refreshCloudData({rerender:false, collections: ["songs"] });renderCustomAttributesPanel();});
     card.append(form);page.append(card);
     const list=document.createElement("div");list.className="attribute-list";if(!rows.length)list.append(cloudEmpty("NO CUSTOM LIP SYNC SONGS YET"));
-    rows.forEach((row)=>list.append(attributeRow(`"${row.song}" by ${row.artist}`,"",{edit:()=>{cloudAttributeEditId=row.id;renderCustomAttributesPanel();},remove:async()=>{if(!confirm(`Delete “${row.song}”?`))return;const{error}=await cloudClient.from("custom_songs").delete().eq("id",row.id);if(error)return alert(cloudErrorMessage(error));forgetCloudAttributeMode("songs",row.id);await refreshCloudData({rerender:false, collections: ["songs"] });renderCustomAttributesPanel();}})));
+    rows.forEach((row)=>list.append(attributeRow(`"${row.song}" by ${row.artist}`,"",{edit:()=>{cloudAttributeEditId=row.id;renderCustomAttributesPanel();},remove:async()=>{if(!confirm(`Delete “${row.song}”?`))return;const{error}=await cloudClient.from("custom_songs").delete().eq("id",row.id);if(error)return alert(cloudErrorMessage(error));await refreshCloudData({rerender:false, collections: ["songs"] });renderCustomAttributesPanel();}})));
     page.append(list);
   }
 
@@ -63906,7 +63878,7 @@ function renderRunwaySection() {
   }
 
   async function universeUpdateFranchiseRecord(franchise, changes) {
-    if (!cloudClient || !cloudSession) throw new Error("Log in before editing a franchise.");
+    if (!cloudClient || !cloudSession) throw new Error("Local saving is unavailable.");
     const name = String(changes.name || "").trim();
     if (!name || name.length > 100) throw new Error("Franchise names must be 1 to 100 characters.");
     const existing = cloudData.franchises.find((item) => String(item.id) === String(franchise.id));
@@ -63970,14 +63942,14 @@ function renderRunwaySection() {
   }
 
   async function universeUpdateSeasonRecord(season, changes) {
-    if (!cloudClient || !cloudSession) throw new Error("Log in before editing a season.");
+    if (!cloudClient || !cloudSession) throw new Error("Local saving is unavailable.");
     const owner=String(cloudSession.user.id);
     const title = String(changes.title || "").trim();
     const number = Number(changes.seasonNumber);
     if (!title || title.length > 120) throw new Error("Season titles must be 1 to 120 characters.");
     if (!Number.isSafeInteger(number) || number < 1 || number > 9999) throw new Error("Enter a valid season number between 1 and 9999.");
     const original = await fetchFullSeason(season.id);
-    if (String(original.user_id)!==owner || String(cloudSession?.user?.id||"")!==owner) throw new Error("The season is not available in your account.");
+    if (String(original.user_id)!==owner || String(cloudSession?.user?.id||"")!==owner) throw new Error("The season is not available on this device.");
     if (String(original.franchise_id) !== String(season.franchise_id)) throw new Error("The season's franchise has changed. Reopen the season.");
     const oldLogo = universeSeasonLogoMetadata(original);
     const mode = changes.logoMode || "keep";
@@ -64254,7 +64226,7 @@ function renderRunwaySection() {
     const header = document.createElement("div");
     header.className = "cloud-page__header";
     header.append(createCloudPageHeading("MY UNIVERSE"));
-    page.append(header);
+    page.append(header, localBackupControls());
 
     const create = document.createElement("section");
     create.className = "cloud-form-card";
@@ -64298,17 +64270,13 @@ function renderRunwaySection() {
       }
     });
 
-    if (cloudData.franchises.length >= CLOUD_LIMITS.franchises) {
-      form.querySelector('button[type="submit"]').disabled = true;
-      cloudSetMessage(form.querySelector("#franchiseMessage"), `You have reached the limit of ${CLOUD_LIMITS.franchises} franchises. Existing franchises are safe; delete one to create another.`, "error");
-    }
     create.append(form);
     page.append(create);
 
     const title = document.createElement("div");
     title.className = "cloud-section-title";
     const h = document.createElement("h2");
-    h.textContent = `YOUR FRANCHISES · ${cloudData.franchises.length}/${CLOUD_LIMITS.franchises}`;
+    h.textContent = `YOUR FRANCHISES · ${cloudData.franchises.length}`;
     title.append(h);
     page.append(title);
 
@@ -64603,7 +64571,7 @@ function renderRunwaySection() {
   }
 
   async function exportOriginalSeasonArchive(season) {
-    if (!cloudClient || !cloudSession?.user?.id) throw new Error("Log in to download the original archive.");
+    if (!cloudClient || !cloudSession?.user?.id) throw new Error("Local saving is unavailable.");
     const { data, error } = await cloudClient.from("season_contestants").select("*")
       .eq("user_id", cloudSession.user.id).eq("season_id", season.id);
     if (error) throw error;
@@ -64832,7 +64800,7 @@ function renderRunwaySection() {
     episodes.forEach((episode) => {
       const th = document.createElement("th");
       th.className = "track-record__episode-number";
-      th.textContent = String(episode.number);
+      th.textContent = phase7EpisodeLabel(episode, episodes);
       numbersRow.append(th);
     });
 
@@ -64890,6 +64858,7 @@ function renderRunwaySection() {
       contestantName.textContent = row.contestant_snapshot?.fullName || row.contestant_snapshot?.nickname || id;
       contestant.append(contestantName);
 
+      phase7RuntimeName(contestant,runtime,id);
       if (tournament) {
         const tournamentRecordEntry = Object.entries(runtime?.tournamentRecords || {}).find(
           ([key]) => normalizeContestantId(key) === normalizeContestantId(id)
@@ -65408,7 +65377,7 @@ function renderRunwaySection() {
         !snapshot.runtime || typeof snapshot.runtime !== "object") {
       throw new Error("The season snapshot is incomplete and cannot be compressed.");
     }
-    const original = JSON.stringify(snapshot);
+    const original = localCompactText(JSON.stringify(snapshot));
     const baseline = await tcGzipArchiveText(original);
     let best = baseline;
     if (original.length > TC_ARCHIVE_MAX_TEXT / 2) return baseline;
@@ -65438,8 +65407,7 @@ function renderRunwaySection() {
     }
     let snapshot;
     try {
-      const stream = blob.stream().pipeThrough(new DecompressionStream("gzip"));
-      snapshot = tcUnpackArchive(JSON.parse(await new Response(stream).text()));
+      snapshot = JSON.parse(await localExpandText(JSON.stringify(tcUnpackArchive(JSON.parse(await localInflate(blob,"gzip",TC_ARCHIVE_MAX_TEXT))))));
     } catch (_error) {
       throw new Error("The compressed season archive could not be decoded. The saved archive has not been changed.");
     }
@@ -65508,7 +65476,7 @@ function renderRunwaySection() {
         const { data, error } = await cloudClient.from("seasons").select("*").eq("id", seasonId).maybeSingle();
         if (error) throw error;
         if (String(cloudSession?.user?.id || "") !== requestedUserId) {
-          throw new Error("Your account changed while loading the season. Please try again.");
+          throw new Error("Local storage changed while loading the season. Please try again.");
         }
         if (!data) {
           cloudMissingSeasonIds.add(id);
@@ -65548,7 +65516,8 @@ function renderRunwaySection() {
         }
       }
       tcRestoreCastReferences(season, cloudData.seasonContestants.filter(row=>String(row.season_id)===id));
-      cloudSeasonCache.set(id, season);
+      cloudSeasonCache.delete(id);cloudSeasonCache.set(id, season);
+      while(cloudSeasonCache.size>16)cloudSeasonCache.delete(cloudSeasonCache.keys().next().value);
       return season;
     })();
     cloudSeasonLoadPromises.set(id, load);
@@ -65746,6 +65715,10 @@ function renderRunwaySection() {
     Object.assign(state.seasonSetup, ss);
     state.seasonSetup.seasonTwists = new Set(ss.seasonTwists || []);
     state.seasonSetup.specialChallenges = new Set(ss.specialChallenges || []);
+    state.seasonSetup.midseasonRateTop = String(ss.midseasonRateTop || "0");
+    state.seasonSetup.choiceAdventureTop = String(ss.choiceAdventureTop || "0");
+    state.seasonSetup.woodenBeaverTop = String(ss.woodenBeaverTop || "0");
+    state.seasonSetup.smackdownTop = String(ss.smackdownTop || "8");
     state.seasonSetup.nonelimLalaparuzaTop = String(ss.nonelimLalaparuzaTop || "8");
     state.seasonSetup.awards = new Set(ss.awards || []);
     state.seasonSetup.productionControls = new Set(ss.productionControls || []);
@@ -66081,7 +66054,7 @@ function renderRunwaySection() {
     logoUrl = "",
     logoFile = null,
   }) {
-    if (!cloudClient || !cloudSession) throw new Error("Log in before saving a season.");
+    if (!cloudClient || !cloudSession) throw new Error("Local saving is unavailable.");
     if (!seasonCompleteForUniverse()) throw new Error("Finish the season before saving it.");
     if (currentSeasonAlreadySaved()) throw new Error("This simulation has already been saved to your Universe.");
     await ensureCloudUniverseData();
@@ -66107,8 +66080,6 @@ function renderRunwaySection() {
     const archiveId = crypto.randomUUID();
     const archivePath = `${userId}/${archiveId}.json.gz`;
     let uploadedLogo = null;
-    let archiveUploadAttempted = false;
-    let seasonInsertAttempted = false;
     let season = null;
 
     try {
@@ -66131,21 +66102,7 @@ function renderRunwaySection() {
         runtime: runtimeSnapshot?.seasonRuntime || state.seasonRuntime,
       });
       const compressedArchive = await cloudCompressArchiveSnapshot(archiveSnapshot);
-      archiveUploadAttempted = true;
-      const { error: archiveUploadError } = await cloudClient.storage
-        .from(CLOUD_SEASON_ARCHIVE_BUCKET)
-        .upload(archivePath, compressedArchive, {
-          cacheControl: "3600",
-          upsert: false,
-          contentType: "application/gzip",
-        });
-      if (archiveUploadError) throw new Error(`Could not upload compressed season: ${cloudErrorMessage(archiveUploadError)}`);
-      const { data: verifiedFile, error: archiveDownloadError } = await cloudClient.storage
-        .from(CLOUD_SEASON_ARCHIVE_BUCKET)
-        .download(archivePath);
-      if (archiveDownloadError || !verifiedFile) {
-        throw new Error(`Could not verify compressed season: ${cloudErrorMessage(archiveDownloadError)}`);
-      }
+      const verifiedFile = compressedArchive;
       const verifiedSnapshot = await cloudDecodeArchiveSnapshot(verifiedFile, CLOUD_SEASON_ARCHIVE_ENCODING);
       if (JSON.stringify(verifiedSnapshot) !== JSON.stringify(archiveSnapshot)) {
         throw new Error("Compressed season archive verification failed. The original season has not been changed.");
@@ -66174,13 +66131,7 @@ function renderRunwaySection() {
         cast_snapshot: cloudJsonSafe(castSnapshots),
       };
 
-      seasonInsertAttempted = true;
-      const insertResult = await cloudClient.from("seasons").insert(seasonPayload).select("*").single();
-      if (insertResult.error) throw insertResult.error;
-      if (!insertResult.data || String(insertResult.data.id) !== archiveId) {
-        throw new Error("Could not confirm the saved season record.");
-      }
-      season = insertResult.data;
+      season = seasonPayload;
 
       const rows = state.selectedIds.map((id) => {
         const queen = queenFromId(id);
@@ -66213,68 +66164,17 @@ function renderRunwaySection() {
         };
       });
 
-      if (rows.length) {
-        const { error: rowsError } = await cloudClient.from("season_contestants").insert(rows);
-        if (rowsError) throw rowsError;
-      }
-      const { data: storedRows, error: verifyError } = await cloudClient.from("season_contestants")
-        .select("contestant_id,contestant_snapshot,stats").eq("user_id", userId).eq("season_id", season.id);
-      if (verifyError) throw verifyError;
-      const actualIds = Array.isArray(storedRows) ? storedRows.map((row) => normalizeContestantId(row.contestant_id)) : [];
-      if (actualIds.length !== archiveIds.length || new Set(actualIds).size !== actualIds.length ||
-          archiveIds.some((id) => !actualIds.includes(id))) {
-        throw new Error("Season archive verification failed: the saved contestant records are incomplete.");
-      }
-      if (!tcVerifySavedContestantRows(rows,storedRows)) throw new Error("Season archive verification failed: contestant data or statistics did not round-trip exactly.");
-      const savedCastById = new Map(storedRows.map(row=>[normalizeContestantId(row.contestant_id),tcUnpackObject(row.contestant_snapshot)]));
+      if (!tcVerifySavedContestantRows(rows,rows)) throw new Error("Season statistics could not be verified.");
+      const savedCastById = new Map(rows.map(row=>[normalizeContestantId(row.contestant_id),tcUnpackObject(row.contestant_snapshot)]));
       const exactCast = castSnapshots.every(snapshot=>tcSameJson(savedCastById.get(normalizeContestantId(snapshot.id)),snapshot));
-      const committedSnapshot = { ...seasonPayload.snapshot,
-        archiveIntegrity: completedIntegrity };
-      const { data: committedSeason, error: commitError } = await cloudClient.from("seasons")
-        .update({ snapshot: committedSnapshot, ...(exactCast ? {cast_snapshot:{__tcCastRefs:1,ids:archiveIds}} : {}) }).eq("id", season.id).eq("user_id", userId)
-        .select("*").single();
-      if (commitError || !committedSeason) throw commitError || new Error("Could not finalize the archive save.");
-      season = tcDecodeSeasonRow(committedSeason);
-      if (tcCastReferenceIds(season.cast_snapshot)) season.cast_snapshot=structuredClone(castSnapshots);
-    } catch (error) {
-      let databaseCleanupConfirmed = !seasonInsertAttempted;
-      if (seasonInsertAttempted) {
-        try {
-          const { error: rowCleanupError } = await cloudClient.from("season_contestants").delete()
-            .eq("season_id", archiveId).eq("user_id", userId);
-          if (rowCleanupError) console.warn("[THE CROWN] Incomplete archive contestant rows could not be cleaned up.", rowCleanupError);
-        } catch (rowCleanupError) {
-          console.warn("[THE CROWN] Incomplete archive contestant rows could not be cleaned up.", rowCleanupError);
-        }
-        try {
-          const { error: cleanupError } = await cloudClient.from("seasons").delete()
-            .eq("id", archiveId).eq("user_id", userId);
-          databaseCleanupConfirmed = !cleanupError;
-          if (cleanupError) console.warn("[THE CROWN] Incomplete archive record could not be cleaned up.", cleanupError);
-        } catch (cleanupError) {
-          console.warn("[THE CROWN] Incomplete archive record could not be cleaned up.", cleanupError);
-        }
-      }
-      if (databaseCleanupConfirmed && archiveUploadAttempted) {
-        try {
-          const { error: archiveCleanupError } = await cloudClient.storage
-            .from(CLOUD_SEASON_ARCHIVE_BUCKET).remove([archivePath]);
-          if (archiveCleanupError) console.warn("[THE CROWN] Unused compressed archive could not be cleaned up.", archiveCleanupError);
-        } catch (archiveCleanupError) {
-          console.warn("[THE CROWN] Unused compressed archive could not be cleaned up.", archiveCleanupError);
-        }
-      }
-      if (databaseCleanupConfirmed && uploadedLogo?.path) {
-        try { await cloudClient.storage.from("contestant-images").remove([uploadedLogo.path]); }
-        catch (cleanupError) { console.warn("[THE CROWN] Could not clean up unused season logo.", cleanupError); }
-      }
-      if (!databaseCleanupConfirmed) {
-        throw new Error(`${cloudErrorMessage(error)} The incomplete archive could not be removed automatically. Do not resave until the archive is checked.`);
-      }
-      throw error;
-    }
+      seasonPayload.snapshot = {...seasonPayload.snapshot,archiveIntegrity:completedIntegrity};
+      if(exactCast) seasonPayload.cast_snapshot={__tcCastRefs:1,ids:archiveIds};
+      season = tcDecodeSeasonRow(await localSaveSeasonBundle(seasonPayload,rows,compressedArchive));
+      if(tcCastReferenceIds(season.cast_snapshot))season.cast_snapshot=structuredClone(castSnapshots);
+    } catch(error) { throw error; }
 
     cloudSeasonCache.set(String(season.id), season);
+    while(cloudSeasonCache.size>16)cloudSeasonCache.delete(cloudSeasonCache.keys().next().value);
     const savedIndex = cloudData.seasons.findIndex((item) => String(item.id) === String(season.id));
     if (savedIndex >= 0) cloudData.seasons[savedIndex] = season;
     else cloudData.seasons.push(season);
@@ -69817,7 +69717,7 @@ function renderRunwaySection() {
   els.trackBuilderBackBtn?.addEventListener("click", () => {
     if (state.activeScreen !== "builder") return;
     closeTrackBuilderPicker();
-    transitionBetweenScreens(els.trackBuilderScreen, els.castScreen, "cast");
+    transitionBetweenScreens(els.trackBuilderScreen, els.castScreen, "cast",phase7UpdateBuilderResume);
   });
   els.trackBuilderResetBtn?.addEventListener("click", () => {
     if (!trackBuilderDraft || state.activeScreen !== "builder") return;
@@ -69828,6 +69728,7 @@ function renderRunwaySection() {
     trackBuilderDraft.placements = {};
     trackBuilderDraft.displayOverrides = {};
     trackBuilderDraft.rankOverrides = {};
+    trackBuilderDraft.groupFormat="";trackBuilderDraft.groupColors=null;trackBuilderDraft.groups={};trackBuilderDraft.mvqPoints={};
     trackBuilderDraft.showRank = true;
     trackBuilderDraft.showFlag = true;
     renderTrackBuilder();
@@ -69843,10 +69744,11 @@ function renderRunwaySection() {
     trackBuilderDraft.showFlag = trackBuilderDraft.showFlag === false;
     renderTrackBuilder();
   });
+  document.getElementById("phase7ResumeBuilder")?.addEventListener("click",phase7ResumeBuilder);
   els.trackBuilderDownloadBtn?.addEventListener("click", downloadTrackBuilder);
   els.trackBuilderAddEpisodeBtn?.addEventListener("click", () => {
     if (!trackBuilderDraft || state.activeScreen !== "builder") return;
-    trackBuilderDraft.episodes.push({ challengeType: "" });
+    trackBuilderDraft.episodes.push({ challengeType: "", ...(trackBuilderDraft.groupFormat==="season15"?{label:String(trackBuilderDraft.episodes.length+2)}:{}) });
     closeTrackBuilderPicker();
     renderTrackBuilder();
     if (els.trackBuilderScroll) els.trackBuilderScroll.scrollLeft = els.trackBuilderScroll.scrollWidth;
@@ -69899,7 +69801,7 @@ function renderRunwaySection() {
   els.continueChocolateBtn?.addEventListener("click", finalizeChocolateSetupAndStart);
   async function resetEntireSimulatorToCast() {
     if (!window.confirm(
-      "RESET THE SIMULATOR?\n\nThis will clear your current cast, season setup, relationships, and generated season, then return to Cast Selection. Saved account seasons and custom contestants will not be deleted."
+      "RESET THE SIMULATOR?\n\nThis will clear your current cast, season setup, relationships, and generated season, then return to Cast Selection. Saved local seasons and custom contestants will not be deleted."
     )) return;
 
     fullSimulatorResetInProgress = true;
@@ -69963,7 +69865,6 @@ function renderRunwaySection() {
     closePopover(els.assassinFilterPopover);
     closePopover(els.presetPopover);
     closePopover(els.relationshipEditor);
-    closePopover(els.authPopover);
     closePopover(els.seasonSavePopover);
     closePopover(els.allStarsPopover);
     closePopover(els.contestantDirectoryPopover);
@@ -69988,8 +69889,7 @@ function renderRunwaySection() {
       closePopover(els.assassinFilterPopover);
       closePopover(els.presetPopover);
       closePopover(els.relationshipEditor);
-      closePopover(els.authPopover);
-      closePopover(els.seasonSavePopover);
+        closePopover(els.seasonSavePopover);
       closePopover(els.allStarsPopover);
       closePopover(els.contestantDirectoryPopover);
       closePopover(els.customImportPopover);
@@ -69998,6 +69898,7 @@ function renderRunwaySection() {
 
   await initializeCloudSystem();
   await restoreState();
+  localScheduleReclamation();
   if (cloudSession && state.franchiseFilter?.franchiseId && ["only", "exclude"].includes(state.franchiseFilter.mode)) {
     try {
       await ensureCloudUniverseData();

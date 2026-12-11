@@ -23426,3 +23426,48 @@ body[data-simulator="haus-mother"] .bm-track-export-stage .bm6-sheet :is(th.bm6-
 .statistics-view--relationships { padding:16px 0; }
 body[data-simulator="haus-mother"] #relationshipImportBtn, body[data-simulator="haus-mother"] #relationshipImportStatus { display:none; }
 @media (max-width:760px) { #runtimeResetEpisodeBtn { min-width:0; white-space:normal; line-height:1.15; max-width:76px; } }
+
+.local-save-tools { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:16px; border:1px solid var(--line); border-radius:12px; background:var(--surface); margin:0 0 16px; }
+.local-save-tools>div:first-child { flex:1 1 260px; display:grid; gap:5px; }
+.local-save-tools strong { font-size:12px; color:var(--text); }
+.local-save-tools small { font-size:11px; color:var(--muted); line-height:1.5; }
+.local-save-buttons { display:flex; flex-wrap:wrap; gap:8px; }
+.local-save-tools .cloud-message { flex-basis:100%; }
+.local-save-tools .cloud-message:empty { display:none; }
+
+.local-save-error { width:min(1120px,calc(100% - 32px)); margin:12px auto; padding:10px 14px; background:#271820; color:#f1a8b8; font-size:12px; border:1px solid #683847; border-radius:8px; }
+
+.phase7-group-name .track-record__contestant-bracket { font-size: calc(var(--track-font-size) * .85) !important; }
+#phase7BuilderControls { flex-wrap: wrap; margin-bottom: 12px; }
+
+.phase7-premiere-colors { grid-template-columns: repeat(2,minmax(0,1fr)); width:min(300px,100%); gap:12px; align-items:start; }
+.phase7-premiere-colors .setup-card__label { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; margin:0; white-space:nowrap; }
+.phase7-premiere-colors .tournament-color-picker { display:block; flex:none; margin:0; }
+#phase7BuilderControls .phase7-premiere-colors { flex:0 1 220px; margin:0; }
+.track-record td.phase7-group-name { position:relative; }
+.track-record td.phase7-group-name .track-record__contestant-name,.track-record td.phase7-group-name .track-record__contestant-bracket { color:inherit !important; }
+.track-record td.phase7-group-name .phase7-group-select { position:absolute; inset:0; height:100%; width:100%; opacity:0; cursor:pointer; }
+.track-record td.phase7-group-name:focus-within { outline:2px solid #969696; outline-offset:-2px; }
+.track-record td.phase7-group-name .track-record__contestant-bracket { font-size:calc(var(--track-font-size) * .85) !important; }
+.track-record--export td.phase7-group-name .track-record__contestant-bracket { font-size:10px !important; }
+.track-record__episode-label { display:block; }
+.phase7-reunion { margin-bottom:32px; }
+.phase7-reunion .status-lineup { margin:22px auto 0; }
+.track-record .track-record__rank-annotation--disqualified { font-size:5px !important; line-height:1.05 !important; overflow-wrap:normal; white-space:nowrap !important; letter-spacing:-.12px; }
+.track-record--export .track-record__rank-annotation--disqualified { font-size:8px !important; }
+.track-builder-swatch.placement-legacy-double-win { background:darkblue; }
+.track-record__placement.placement-lala-round4-safe,.track-builder-swatch.placement-lala-round4-safe { background:#B31139; color:#fff; }
+.track-record__placement.placement-lala-round4-safe .track-record__placement-main,.track-record__placement.placement-lala-round4-safe .track-record__placement-note { color:#fff !important; font-weight:800; }
+.track-record__placement.placement-lala-round5-safe,.track-builder-swatch.placement-lala-round5-safe { background:#8E0C30; color:#fff; }
+.track-record__placement.placement-lala-round5-safe .track-record__placement-main,.track-record__placement.placement-lala-round5-safe .track-record__placement-note { color:#fff !important; font-weight:800; }
+.track-record__placement.placement-lala-round6-safe,.track-builder-swatch.placement-lala-round6-safe { background:#660822; color:#fff; }
+.track-record__placement.placement-lala-round6-safe .track-record__placement-main,.track-record__placement.placement-lala-round6-safe .track-record__placement-note { color:#fff !important; font-weight:800; }
+.track-record__placement.placement-lost-fourth-round,.track-builder-swatch.placement-lost-fourth-round { background:#FFE052; color:#111; font-weight:700; }
+.track-record__placement.is-reunion-smackdown-result.placement-lost-fourth-round { background:#B9D3A2 !important; color:#111 !important; }
+.track-record__placement.placement-lost-fifth-round,.track-builder-swatch.placement-lost-fifth-round { background:#FFEB86; color:#111; font-weight:700; }
+.track-record__placement.is-reunion-smackdown-result.placement-lost-fifth-round { background:#C7DDB5 !important; color:#111 !important; }
+.track-record__placement.placement-lost-sixth-round,.track-builder-swatch.placement-lost-sixth-round { background:#FFF3B5; color:#111; font-weight:700; }
+.track-record__placement.is-reunion-smackdown-result.placement-lost-sixth-round { background:#D9E7C9 !important; color:#111 !important; }
+.track-builder-swatch.placement-lala-round1-safe { background:lightcoral; }
+.track-builder-swatch.placement-lala-round2-safe { background:indianred; }
+.track-builder-swatch.placement-lala-round3-safe { background:crimson; }
