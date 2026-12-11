@@ -23415,3 +23415,14 @@ body[data-simulator="haus-mother"] .bm-track-export-stage .bm6-sheet :is(th.bm6-
 .leg-up-selection .lipsync-message {
   margin: 0 auto;
 }
+
+
+.relationship-toolbar { flex-wrap: wrap; }
+.phase4-relationship-controls .cloud-select { width: auto; min-width: 180px; }
+.phase4-relationship-note { text-align:center; font-size:11px; color:var(--muted); margin:8px auto 14px; }
+.phase4-relationship-note:empty { display:none; }
+.relationship-score--readonly:disabled { cursor:default; opacity:1; }
+.relationship-score--readonly:hover { transform:none; filter:none; }
+.statistics-view--relationships { padding:16px 0; }
+body[data-simulator="haus-mother"] #relationshipImportBtn, body[data-simulator="haus-mother"] #relationshipImportStatus { display:none; }
+@media (max-width:760px) { #runtimeResetEpisodeBtn { min-width:0; white-space:normal; line-height:1.15; max-width:76px; } }
