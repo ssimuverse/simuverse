@@ -9305,7 +9305,7 @@ window.QUEENS = [
 {
   id: "aggy_dune",
   fullName: "Aggy Dune",
-  nickname: "Aggy Dune",
+  nickname: "Aggy",
   image: "images/aggy_dune.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9315,7 +9315,7 @@ window.QUEENS = [
 {
   id: "apple_aday",
   fullName: "Apple Aday",
-  nickname: "Apple Aday",
+  nickname: "Apple",
   image: "images/apple_aday.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9325,7 +9325,7 @@ window.QUEENS = [
 {
   id: "bea_effay",
   fullName: "Bea Effay",
-  nickname: "Bea Effay",
+  nickname: "Bea",
   image: "images/bea_effay.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9335,7 +9335,7 @@ window.QUEENS = [
 {
   id: "eda_mame",
   fullName: "Eda Mame",
-  nickname: "Eda Mame",
+  nickname: "Eda",
   image: "images/eda_mame.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9355,7 +9355,7 @@ window.QUEENS = [
 {
   id: "julie_j",
   fullName: "Julie J",
-  nickname: "Julie J",
+  nickname: "Julie",
   image: "images/julie_j.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9365,7 +9365,7 @@ window.QUEENS = [
 {
   id: "lisa_jalopy",
   fullName: "Lisa Jalopy",
-  nickname: "Lisa Jalopy",
+  nickname: "Lisa",
   image: "images/lisa_jalopy.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9374,8 +9374,8 @@ window.QUEENS = [
 },
 {
   id: "onya_queen",
-  fullName: "Onya Queen",
-  nickname: "Onya Queen",
+  fullName: "Queen Onya",
+  nickname: "Onya",
   image: "images/onya_queen.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9385,7 +9385,7 @@ window.QUEENS = [
 {
   id: "orusha_san_miguel",
   fullName: "Orusha San Miguel",
-  nickname: "Orusha San Miguel",
+  nickname: "Orusha",
   image: "images/orusha_san_miguel.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9395,7 +9395,7 @@ window.QUEENS = [
 {
   id: "safari_kelli",
   fullName: "Safari Kelli",
-  nickname: "Safari Kelli",
+  nickname: "Safari",
   image: "images/safari_kelli.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9404,8 +9404,8 @@ window.QUEENS = [
 },
 {
   id: "tammy_faye",
-  fullName: "Tammy Faye",
-  nickname: "Tammy Faye",
+  fullName: "Tammy Fay Carrington",
+  nickname: "Tammy",
   image: "images/tammy_faye.png",
   skills: { acting: 5, comedy: 5, dance: 5, design: 5, improv: 5, runway: 5, lipsync: 5 },
   shows: ["RuPaul's Drag Race"],
@@ -9415,7 +9415,7 @@ window.QUEENS = [
 {
   id: "the_girl_named_jack",
   fullName: "The Girl Named Jack",
-  nickname: "The Girl Named Jack",
+  nickname: "Jack",
   image: "images/the_girl_named_jack.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9425,7 +9425,7 @@ window.QUEENS = [
 {
   id: "trudy_tective",
   fullName: "Trudy Tective",
-  nickname: "Trudy Tective",
+  nickname: "Trudy",
   image: "images/trudy_tective.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
@@ -9435,7 +9435,7 @@ window.QUEENS = [
 {
   id: "vanity_unfair",
   fullName: "Vanity Unfair",
-  nickname: "Vanity Unfair",
+  nickname: "Vanity",
   image: "images/vanity_unfair.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
