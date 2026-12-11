@@ -9376,7 +9376,7 @@ window.QUEENS = [
   id: "onya_queen",
   fullName: "Queen Onya",
   nickname: "Onya",
-  image: "images/onya_queen.png",
+  image: "images/queen_onya.png",
   skills: { acting: 7, comedy: 7, dance: 7, design: 7, improv: 7, runway: 7, lipsync: 7 },
   shows: ["RuPaul's Drag Race"],
   seasonsByShow: { "RuPaul's Drag Race": [19] },
